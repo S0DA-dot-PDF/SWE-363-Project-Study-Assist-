@@ -4,6 +4,7 @@ import {
   registerUser,
   verifyEmail,
   resendVerificationEmail,
+  loginUser,
 } from "../controllers/authController.js";
 
 const router = express.Router();
@@ -16,5 +17,8 @@ router.get("/verify-email", verifyEmail);
 
 // Resend verification email
 router.post("/resend-verification", resendVerificationEmail);
+
+// Login user
+router.post("/login", loginUser);
 
 export default router;

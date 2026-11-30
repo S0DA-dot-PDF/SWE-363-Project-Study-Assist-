@@ -246,3 +246,116 @@ export const resendVerificationEmail = async (req, res) => {
     });
   }
 };
+
+// Login user
+export const loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // Check required fields
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required.",
+      });
+    }
+
+    // Find the user and explicitly include the password
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+    }).select("+password");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Check whether the temporary login lock has expired
+    if (user.lockUntil && user.lockUntil <= new Date()) {
+      user.failedLoginAttempts = 0;
+      user.lockUntil = null;
+      await user.save();
+    }
+
+    // Check whether the account is currently locked
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      return res.status(429).json({
+        success: false,
+        message:
+          "Too many failed login attempts. Please try again later.",
+      });
+    }
+
+    // Check password
+    const isPasswordCorrect = await user.comparePassword(password);
+
+    if (!isPasswordCorrect) {
+      user.failedLoginAttempts += 1;
+
+      // Lock account for 10 minutes after 5 failed attempts
+      if (user.failedLoginAttempts >= 5) {
+        user.lockUntil = new Date(Date.now() + 10 * 60 * 1000);
+      }
+
+      await user.save();
+
+      if (user.lockUntil) {
+        return res.status(429).json({
+          success: false,
+          message:
+            "Too many failed login attempts. Account locked for 10 minutes.",
+        });
+      }
+
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Reject users who have not verified their email
+    if (!user.isEmailVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Please verify your email before logging in.",
+      });
+    }
+
+    // Reject suspended users
+    if (user.accountStatus === "suspended") {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been suspended.",
+      });
+    }
+
+    // Successful login resets failed attempts
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Login successful.",
+      user: {
+        id: user._id,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+        educatorApprovalStatus: user.educatorApprovalStatus,
+        isEmailVerified: user.isEmailVerified,
+        accountStatus: user.accountStatus,
+      },
+    });
+  } catch (error) {
+    console.error("Login error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to log in. Please try again.",
+    });
+  }
+};
