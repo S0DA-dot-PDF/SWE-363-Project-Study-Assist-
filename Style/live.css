@@ -7,27 +7,27 @@
   justify-content: center;
   align-items: center;
   padding: 24px;
-  background-color: #f4f7fb;
+  background-color: var(--color-bg);
 }
 
 .live-join-card {
   width: 100%;
   max-width: 460px;
   padding: 40px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   border-radius: 16px;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .live-join-card h1 {
   margin: 0 0 10px;
-  color: #1f2937;
+  color: var(--color-text);
   font-size: 32px;
 }
 
 .live-join-card > p {
   margin: 0 0 24px;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 .live-join-card form {
@@ -39,25 +39,27 @@
 .live-join-card label {
   margin-top: 10px;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-text-label);
 }
 
 .live-join-card input {
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   font-size: 16px;
+  background-color: var(--color-input-bg);
+  color: var(--color-text);
 }
 
 .live-join-card input:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .live-join-card input[aria-invalid="true"] {
-  border-color: #dc2626;
+  border-color: var(--color-danger);
 }
 
 .live-join-card .live-code-input {
@@ -69,7 +71,7 @@
 
 .live-join-card .error-message {
   margin: 0;
-  color: #dc2626;
+  color: var(--color-danger);
   font-size: 14px;
 }
 
@@ -88,12 +90,12 @@
 .live-primary-button {
   margin-top: 18px;
   border: none;
-  background-color: #2563eb;
-  color: #ffffff;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .live-primary-button:hover:not(:disabled) {
-  background-color: #1d4ed8;
+  background-color: var(--color-primary-hover);
 }
 
 .live-primary-button:disabled {
@@ -102,13 +104,13 @@
 }
 
 .live-secondary-button {
-  border: 1px solid #2563eb;
-  background-color: #ffffff;
-  color: #2563eb;
+  border: 1px solid var(--color-primary);
+  background-color: var(--color-surface);
+  color: var(--color-primary);
 }
 
 .live-secondary-button:hover {
-  background-color: #eff6ff;
+  background-color: var(--color-primary-soft);
 }
 
 
@@ -127,7 +129,7 @@
   justify-content: center;
   align-items: center;
   padding: 24px;
-  background-color: rgba(0, 0, 0, 0.55);
+  background-color: var(--color-overlay);
 }
 
 .live-modal {
@@ -135,9 +137,9 @@
   max-width: 420px;
   padding: 28px;
   border-radius: 16px;
-  background-color: #ffffff;
-  color: #1f2937;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
 }
 
 .live-modal h2 {
@@ -147,7 +149,7 @@
 
 .live-modal p {
   margin: 0 0 12px;
-  color: #374151;
+  color: var(--color-text-label);
 }
 
 
@@ -163,7 +165,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -190,11 +192,11 @@
 
 .live-host {
   margin: 0 0 20px;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 .live-host strong {
-  color: #374151;
+  color: var(--color-text-label);
 }
 
 .live-waiting-status {
@@ -204,8 +206,8 @@
   padding: 16px;
   margin-bottom: 24px;
   border-radius: 12px;
-  background-color: #eff6ff;
-  color: #1f2937;
+  background-color: var(--color-primary-soft);
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -213,8 +215,8 @@
   flex: none;
   width: 24px;
   height: 24px;
-  border: 3px solid #d1d5db;
-  border-top-color: #2563eb;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: live-spin 0.9s linear infinite;
 }
@@ -236,15 +238,15 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  color: #374151;
+  color: var(--color-text-label);
   font-size: 16px;
 }
 
 .live-count {
   padding: 2px 10px;
   border-radius: 12px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 14px;
 }
 
@@ -264,14 +266,14 @@
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  color: #1f2937;
+  color: var(--color-text);
 }
 
 .live-player-me {
-  border-color: #2563eb;
-  background-color: #eff6ff;
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
 }
 
 .live-player-initial {
@@ -281,18 +283,18 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-weight: 600;
 }
 
 .live-player-me .live-player-initial {
-  background-color: #2563eb;
-  color: #ffffff;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .live-you {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 14px;
 }
 
@@ -318,15 +320,15 @@
   padding: 12px;
   border: none;
   border-radius: 8px;
-  background-color: #dc2626;
-  color: #ffffff;
+  background-color: var(--color-danger);
+  color: var(--color-on-danger);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .live-danger-button:hover:not(:disabled) {
-  background-color: #b91c1c;
+  background-color: var(--color-danger-hover);
 }
 
 .live-danger-button:disabled {
@@ -354,8 +356,8 @@
 .live-title-tag {
   padding: 4px 12px;
   border-radius: 12px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 14px;
   font-weight: 600;
 }
@@ -364,20 +366,20 @@
   margin-bottom: 24px;
   padding: 24px;
   border-radius: 16px;
-  background-color: #eff6ff;
+  background-color: var(--color-primary-soft);
   text-align: center;
 }
 
 .live-code-label {
   margin: 0;
-  color: #374151;
+  color: var(--color-text-label);
   font-size: 14px;
   font-weight: 600;
 }
 
 .live-code-digits {
   margin: 4px 0 0;
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: 64px;
   font-weight: 700;
   line-height: 1.1;
@@ -404,13 +406,13 @@
 
 .live-host-hint {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 14px;
 }
 
 .live-players-panel {
   padding: 20px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 16px;
 }
 
@@ -419,13 +421,13 @@
   align-items: baseline;
   gap: 8px;
   margin: 0 0 16px;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 16px;
   font-weight: 600;
 }
 
 .live-player-total-number {
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: 42px;
   font-weight: 700;
   line-height: 1;
@@ -451,19 +453,19 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-weight: 600;
 }
 
 .live-last-joined {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 14px;
 }
 
 .live-last-joined strong {
-  color: #1f2937;
+  color: var(--color-text);
 }
 
 /* Text only for screen readers */
@@ -498,13 +500,13 @@
   margin-bottom: 20px;
   padding: 24px;
   border-radius: 16px;
-  background-color: #eff6ff;
+  background-color: var(--color-primary-soft);
   text-align: center;
 }
 
 .live-score-number {
   margin: 4px 0 0;
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: 64px;
   font-weight: 700;
   line-height: 1.1;
@@ -513,13 +515,13 @@
 
 .live-score-caption {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 14px;
 }
 
 .live-perfect {
   margin: 0;
-  color: #15803d;
+  color: var(--color-success);
   font-weight: 600;
   text-align: center;
 }
@@ -535,7 +537,7 @@
 
 .live-mistake {
   padding: 16px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
 }
 
@@ -545,7 +547,7 @@
 
 .live-mistake-question {
   margin-bottom: 8px;
-  color: #1f2937;
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -561,21 +563,21 @@
 }
 
 .live-answer-wrong {
-  color: #dc2626;
+  color: var(--color-danger);
   font-weight: 600;
 }
 
 .live-answer-right {
-  color: #15803d;
+  color: var(--color-success);
   font-weight: 600;
 }
 
 .live-ask-ai {
   flex: none;
   padding: 8px 14px;
-  border: 1px solid #2563eb;
+  border: 1px solid var(--color-primary);
   border-radius: 8px;
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -583,12 +585,12 @@
 }
 
 .live-ask-ai:hover {
-  background-color: #eff6ff;
+  background-color: var(--color-primary-soft);
 }
 
 .live-results-summary {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 /* Podium: 2nd on the left, 1st in the middle, 3rd on the right */
@@ -631,8 +633,8 @@
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 20px;
   font-weight: 700;
 }
@@ -640,22 +642,22 @@
 .live-podium-1 .live-podium-avatar {
   width: 64px;
   height: 64px;
-  background-color: #2563eb;
-  color: #ffffff;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
   font-size: 26px;
 }
 
 .live-podium-name {
   max-width: 100%;
   overflow: hidden;
-  color: #1f2937;
+  color: var(--color-text);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .live-podium-points {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -669,16 +671,16 @@
   margin-top: 4px;
   padding-top: 12px;
   border-radius: 12px 12px 0 0;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 32px;
   font-weight: 700;
 }
 
 .live-podium-1 .live-podium-block {
   height: 160px;
-  background-color: #2563eb;
-  color: #ffffff;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .live-podium-2 .live-podium-block {
@@ -704,10 +706,10 @@
   align-items: center;
   gap: 16px;
   padding: 12px 16px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  background-color: #ffffff;
-  color: #1f2937;
+  background-color: var(--color-surface);
+  color: var(--color-text);
 }
 
 .live-rank-number {
@@ -718,8 +720,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -729,7 +731,7 @@
 }
 
 .live-rank-score {
-  color: #374151;
+  color: var(--color-text-label);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -765,7 +767,7 @@
   display: flex;
   min-height: 100vh;
   padding: 24px;
-  background-color: #f4f7fb;
+  background-color: var(--color-bg);
 }
 
 .live-game-card {
@@ -777,9 +779,9 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 32px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   border-radius: 16px;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-card);
 }
 
 .live-game-card.live-center {
@@ -802,18 +804,18 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background-color: #ffffff;
-  color: #374151;
+  background-color: var(--color-surface);
+  color: var(--color-text-label);
   font-size: 22px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .live-menu-button:hover {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .live-menu-list {
@@ -825,8 +827,8 @@
   margin: 0;
   padding: 6px;
   list-style: none;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
   animation: live-fade-up 0.2s ease both;
@@ -836,20 +838,20 @@
   display: block;
   padding: 10px 12px;
   border-radius: 6px;
-  color: #dc2626;
+  color: var(--color-danger);
   font-weight: 600;
   text-decoration: none;
 }
 
 .live-menu-list a:hover {
-  background-color: #fef2f2;
+  background-color: var(--color-danger-soft);
 }
 
 /* Header: menu, progress, rank, points */
 .live-game-top {
   padding: 12px 16px;
   border-radius: 12px;
-  background-color: #f4f7fb;
+  background-color: var(--color-bg);
 }
 
 .live-progress {
@@ -857,13 +859,13 @@
   height: 10px;
   overflow: hidden;
   border-radius: 8px;
-  background-color: #dbe3ef;
+  background-color: var(--color-border);
 }
 
 .live-progress-fill {
   height: 100%;
   border-radius: 8px;
-  background-color: #2563eb;
+  background-color: var(--color-primary);
   transition: width 0.6s ease;
 }
 
@@ -876,7 +878,7 @@
 .live-rank,
 .live-points {
   margin: 0;
-  color: #1f2937;
+  color: var(--color-text);
   font-size: 30px;
   font-weight: 700;
   line-height: 1;
@@ -887,11 +889,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #2563eb;
+  color: var(--color-primary);
 }
 
 .live-points-symbol {
-  color: #f59e0b;
+  color: var(--color-accent);
   font-size: 26px;
 }
 
@@ -902,7 +904,7 @@
   gap: 12px;
   padding: 12px 16px;
   border-radius: 12px;
-  background-color: #f4f7fb;
+  background-color: var(--color-bg);
   animation: live-fade-in 0.3s ease both;
 }
 
@@ -911,13 +913,13 @@
   height: 12px;
   overflow: hidden;
   border-radius: 8px;
-  background-color: #dbe3ef;
+  background-color: var(--color-border);
 }
 
 .live-timer-fill {
   height: 100%;
   border-radius: 8px;
-  background-color: #2563eb;
+  background-color: var(--color-primary);
   transition: width 0.25s linear, background-color 0.3s ease;
 }
 
@@ -925,7 +927,7 @@
   min-width: 28px;
   height: 28px; /* same height when empty, so the choices don't move */
   line-height: 28px;
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: 22px;
   font-weight: 700;
   text-align: right;
@@ -933,16 +935,16 @@
 }
 
 .live-game-footer-low {
-  background-color: #fef2f2;
+  background-color: var(--color-danger-soft);
   animation: live-blink 1s ease infinite; /* blinks red in the last 5 seconds */
 }
 
 .live-game-footer-low .live-timer-fill {
-  background-color: #dc2626;
+  background-color: var(--color-danger);
 }
 
 .live-game-footer-low .live-timer-seconds {
-  color: #dc2626;
+  color: var(--color-danger);
 }
 
 /* Steps: get ready, read */
@@ -959,7 +961,7 @@
 
 .live-countdown-number {
   margin: 0;
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: min(45vh, 35vw); /* fills most of the screen */
   font-weight: 700;
   line-height: 1;
@@ -968,7 +970,7 @@
 
 .live-countdown-word {
   margin: 0;
-  color: #2563eb;
+  color: var(--color-primary);
   font-size: min(28vh, 20vw); /* fills most of the screen */
   font-weight: 800;
   line-height: 1;
@@ -976,13 +978,13 @@
 }
 
 .live-countdown-go {
-  color: #16a34a;
+  color: var(--color-success);
 }
 
 .live-question-big {
   max-width: 1000px;
   margin: 0;
-  color: #1f2937;
+  color: var(--color-text);
   font-size: clamp(30px, 5vw, 64px);
   line-height: 1.3;
 }
@@ -990,7 +992,7 @@
 /* Step: answer — the choices fill the rest of the screen */
 .live-question-small {
   margin: 0;
-  color: #1f2937;
+  color: var(--color-text);
   font-size: clamp(24px, 3vw, 40px);
   line-height: 1.4;
   animation: live-fade-up 0.4s ease both;
@@ -1012,10 +1014,10 @@
   justify-content: center;
   align-items: center;
   padding: 8px 16px;
-  border: 2px solid #d1d5db;
+  border: 2px solid var(--color-border);
   border-radius: 14px;
-  background-color: #ffffff;
-  color: #1f2937;
+  background-color: var(--color-surface);
+  color: var(--color-text);
   font-weight: 700;
   line-height: 1.15;
   container-type: size; /* lets the text size itself from the box (cqw = % of box width, cqh = % of box height) */
@@ -1026,7 +1028,7 @@
 }
 
 .live-option:enabled:hover:not(.live-option-chosen) { /* buttons only, not the host's boxes */
-  border-color: #2563eb;
+  border-color: var(--color-primary);
   transform: translateY(-2px);
 }
 
@@ -1063,7 +1065,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  color: #374151;
+  color: var(--color-text-label);
   font-size: min(70cqh, 30cqw);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -1072,36 +1074,36 @@
 
 /* The player's pick is yellow while answering */
 .live-option-chosen {
-  border-color: #eab308;
-  background-color: #fef9c3;
-  color: #854d0e;
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-text);
 }
 
 /* At the reveal: the right answer is solid green, a wrong pick solid red */
 .live-option-correct,
 .live-option:disabled.live-option-correct {
-  border-color: #16a34a;
-  background-color: #16a34a;
+  border-color: var(--color-success);
+  background-color: var(--color-success);
   opacity: 1;
   animation: live-pop-small 0.4s ease both;
 }
 
 .live-option-wrong,
 .live-option:disabled.live-option-wrong {
-  border-color: #dc2626;
-  background-color: #dc2626;
+  border-color: var(--color-danger);
+  background-color: var(--color-danger);
   opacity: 1;
   animation: live-shake 0.5s ease both;
 }
 
 .live-option-correct .live-option-count,
 .live-option-wrong .live-option-count {
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 
 /* ...and the player's own pick keeps a yellow ring, so they can find it */
 .live-option-mine {
-  box-shadow: 0 0 0 5px #facc15;
+  box-shadow: 0 0 0 5px var(--color-accent);
 }
 
 /* Confetti */
@@ -1208,7 +1210,7 @@
   max-width: 40%;
   margin: 0;
   overflow: hidden;
-  color: #374151;
+  color: var(--color-text-label);
   font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
@@ -1217,17 +1219,17 @@
 
 .live-host-keys {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 13px;
   white-space: nowrap;
 }
 
 .live-host-keys kbd {
   padding: 2px 6px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 4px;
-  background-color: #ffffff;
-  color: #374151;
+  background-color: var(--color-surface);
+  color: var(--color-text-label);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -1256,12 +1258,12 @@
 .live-stats-table th,
 .live-stats-table td {
   padding: 10px 8px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-border);
   text-align: center;
 }
 
 .live-stats-table th {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1278,11 +1280,11 @@
 .live-stats-row:hover,
 .live-stats-row:focus {
   outline: none;
-  background-color: #eff6ff;
+  background-color: var(--color-primary-soft);
 }
 
 .live-stats-row:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
@@ -1300,12 +1302,12 @@
 }
 
 .live-stats-right {
-  color: #15803d;
+  color: var(--color-success);
   font-weight: 700;
 }
 
 .live-stats-wrong {
-  color: #dc2626;
+  color: var(--color-danger);
   font-weight: 700;
 }
 
@@ -1318,9 +1320,9 @@
   z-index: 10;
   width: min(420px, 80vw);
   padding: 14px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
   white-space: normal;
   pointer-events: none; /* it only shows information: taps and clicks go through to the rows underneath */
@@ -1334,7 +1336,7 @@
 
 .live-stats-popup-question {
   margin: 0 0 10px;
-  color: #1f2937;
+  color: var(--color-text);
   font-weight: 700;
 }
 
@@ -1353,13 +1355,13 @@
   gap: 12px;
   padding: 6px 10px;
   border-radius: 8px;
-  background-color: #f4f7fb;
-  color: #374151;
+  background-color: var(--color-bg);
+  color: var(--color-text-label);
 }
 
 .live-stats-choice-right {
-  background-color: #dcfce7;
-  color: #15803d;
+  background-color: var(--color-success-soft);
+  color: var(--color-success);
   font-weight: 600;
 }
 

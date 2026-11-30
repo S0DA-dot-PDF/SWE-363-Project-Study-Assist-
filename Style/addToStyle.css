@@ -1,4 +1,4 @@
-/* ADD TO THE END of Style/style.css (FC-01 to FC-04; if you already added an earlier version, replace it with this) */
+/* Flashcard styles (FC-01 to FC-04), KFUPM colours. Loaded after live.css in src/main.jsx. */
 
 /* ---------- FC-01 Create Flashcards ---------- */
 /* Option pills for "Number of cards" and "Difficulty" (radio buttons styled as pills) */
@@ -10,7 +10,7 @@
 
 .fc-options legend {
   margin-bottom: 8px;
-  color: #374151;
+  color: var(--color-text-label);
   font-size: 16px;
   font-weight: 600;
 }
@@ -37,43 +37,43 @@
 .fc-option span {
   display: inline-block;
   padding: 8px 16px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
-  color: #374151;
+  color: var(--color-text-label);
   font-weight: 600;
   cursor: pointer;
 }
 
 .fc-option span:hover {
-  border-color: #2563eb;
+  border-color: var(--color-primary);
 }
 
 .fc-option input:checked + span {
-  border-color: #2563eb;
-  background-color: #eff6ff;
-  color: #2563eb;
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .fc-option input:focus-visible + span {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
 .fc-file-list {
   margin: 4px 0 0;
   padding-left: 18px;
-  color: #374151;
+  color: var(--color-text-label);
   font-size: 14px;
 }
 
 .fc-hint {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 14px;
 }
 
 .fc-form .error-message {
-  color: #dc2626;
+  color: var(--color-danger);
 }
 
 /* ---------- FC-02 Generating Flashcards ---------- */
@@ -87,8 +87,8 @@
   width: 56px;
   height: 56px;
   margin: 8px auto 24px;
-  border: 5px solid #d1d5db;
-  border-top-color: #2563eb;
+  border: 5px solid var(--color-border);
+  border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: fc-spin 0.9s linear infinite;
 }
@@ -98,14 +98,14 @@
   margin-bottom: 12px;
   overflow: hidden;
   border-radius: 8px;
-  background-color: #eff6ff;
+  background-color: var(--color-primary-soft);
 }
 
 .fc-gen-fill {
   width: 0;
   height: 100%;
   border-radius: 8px;
-  background-color: #2563eb;
+  background-color: var(--color-primary);
   animation-name: fc-fill;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
@@ -113,7 +113,7 @@
 
 .create-card .fc-gen-step {
   margin: 0;
-  color: #374151;
+  color: var(--color-text-label);
   font-weight: 600;
   animation: fc-fade-in 0.4s ease both;
 }
@@ -160,8 +160,8 @@
   margin-left: 8px;
   padding: 4px 10px;
   border-radius: 999px;
-  background-color: #dcfce7;
-  color: #15803d;
+  background-color: var(--color-success-soft);
+  color: var(--color-success);
   font-size: 13px;
   font-weight: 700;
 }
@@ -179,8 +179,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -194,14 +194,14 @@
 
 .fc-card-front {
   margin: 0;
-  color: #1f2937;
+  color: var(--color-text);
   font-size: 17px;
   font-weight: 700;
 }
 
 .fc-card-back {
   margin: 0;
-  color: #4b5563;
+  color: var(--color-text-label);
   line-height: 1.5;
 }
 
@@ -221,7 +221,7 @@
 }
 
 .fc-card-form label {
-  color: #374151;
+  color: var(--color-text-label);
   font-size: 14px;
   font-weight: 600;
 }
@@ -230,23 +230,25 @@
 .fc-card-form textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   font-family: inherit;
   font-size: 15px;
   resize: vertical;
+  background-color: var(--color-input-bg);
+  color: var(--color-text);
 }
 
 .fc-card-form input:focus,
 .fc-card-form textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .fc-card-form .error-message {
   margin: 0;
-  color: #dc2626;
+  color: var(--color-danger);
   font-size: 14px;
 }
 
@@ -282,7 +284,7 @@
   flex-direction: column;
   min-height: 100vh;
   padding: 24px;
-  background-color: #f4f7fb;
+  background-color: var(--color-bg);
 }
 
 .fc-study-top {
@@ -295,7 +297,7 @@
 .fc-study-title {
   margin: 0;
   overflow: hidden;
-  color: #1f2937;
+  color: var(--color-text);
   font-size: 22px;
   text-align: center;
   white-space: nowrap;
@@ -304,7 +306,7 @@
 
 .fc-study-left {
   margin: 0;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-weight: 600;
   text-align: right;
 }
@@ -318,17 +320,17 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background-color: #ffffff;
-  color: #374151;
+  background-color: var(--color-surface);
+  color: var(--color-text-label);
   font-size: 22px;
   cursor: pointer;
 }
 
 .fc-menu-button:hover {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .fc-menu-list {
@@ -340,8 +342,8 @@
   margin: 0;
   padding: 6px;
   list-style: none;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
 }
@@ -350,14 +352,14 @@
   display: block;
   padding: 10px 12px;
   border-radius: 6px;
-  color: #1f2937;
+  color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
 }
 
 .fc-menu-list a:hover {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 /* The card between the Wrong (left) and Right (right) side bars */
@@ -423,21 +425,21 @@
   align-items: center;
   gap: 14px;
   padding: 32px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-border);
   border-radius: 20px;
-  background-color: #ffffff;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
   backface-visibility: hidden;
 }
 
 .fc-face-back {
-  border-color: #2563eb;
-  background-color: #eff6ff;
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
   transform: rotateY(180deg);
 }
 
 .fc-face-label {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -445,7 +447,7 @@
 }
 
 .fc-face-text {
-  color: #1f2937;
+  color: var(--color-text);
   font-size: clamp(22px, 3vw, 32px);
   font-weight: 700;
   line-height: 1.3;
@@ -461,7 +463,7 @@
 }
 
 .fc-study-card:focus-visible .fc-face {
-  outline: 3px solid #2563eb;
+  outline: 3px solid var(--color-primary);
   outline-offset: 3px;
 }
 
@@ -483,28 +485,28 @@
 }
 
 .fc-side-wrong {
-  border-color: #fecaca;
-  background-color: #fef2f2;
-  color: #dc2626;
+  border-color: var(--color-danger-soft);
+  background-color: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .fc-side-right {
-  border-color: #bbf7d0;
-  background-color: #f0fdf4;
-  color: #16a34a;
+  border-color: var(--color-success-soft);
+  background-color: var(--color-success-soft);
+  color: var(--color-success);
 }
 
 /* Hovered, or the card is dragged far enough towards it */
 .fc-side-wrong:hover:enabled,
 .fc-side-wrong.is-active {
-  border-color: #dc2626;
-  background-color: #fee2e2;
+  border-color: var(--color-danger);
+  background-color: var(--color-danger-soft);
 }
 
 .fc-side-right:hover:enabled,
 .fc-side-right.is-active {
-  border-color: #16a34a;
-  background-color: #dcfce7;
+  border-color: var(--color-success);
+  background-color: var(--color-success-soft);
 }
 
 .fc-side:disabled {
@@ -514,7 +516,7 @@
 
 .fc-study-hint {
   margin: 16px 0 8px;
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-weight: 600;
   text-align: center;
 }
@@ -532,13 +534,13 @@
 
 .fc-study-done h2 {
   margin: 0;
-  color: #16a34a;
+  color: var(--color-success);
   font-size: 40px;
 }
 
 .fc-study-done p {
   margin: 0 0 16px;
-  color: #374151;
+  color: var(--color-text-label);
   font-size: 18px;
 }
 
