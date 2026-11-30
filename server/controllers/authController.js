@@ -1,6 +1,7 @@
 import User from "../models/User.js";
 import crypto from "crypto";
 import { sendVerificationEmail } from "../services/emailService.js";
+import generateToken from "../utils/generateToken.js";
 
 // Register a new user
 export const registerUser = async (req, res) => {
@@ -336,10 +337,11 @@ export const loginUser = async (req, res) => {
     user.lockUntil = null;
 
     await user.save();
-
+    const accessToken = generateToken(user._id);
     return res.status(200).json({
       success: true,
       message: "Login successful.",
+      accessToken,
       user: {
         id: user._id,
         fullName: user.fullName,
@@ -358,4 +360,20 @@ export const loginUser = async (req, res) => {
       message: "Unable to log in. Please try again.",
     });
   }
+};
+
+export const getCurrentUser = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    user: {
+      id: req.user._id,
+      fullName: req.user.fullName,
+      email: req.user.email,
+      role: req.user.role,
+      educatorApprovalStatus:
+        req.user.educatorApprovalStatus,
+      isEmailVerified: req.user.isEmailVerified,
+      accountStatus: req.user.accountStatus,
+    },
+  });
 };

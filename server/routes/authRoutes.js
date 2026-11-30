@@ -5,7 +5,13 @@ import {
   verifyEmail,
   resendVerificationEmail,
   loginUser,
+  getCurrentUser,
 } from "../controllers/authController.js";
+
+import {
+  protect,
+  authorizeRoles,
+} from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
@@ -20,5 +26,8 @@ router.post("/resend-verification", resendVerificationEmail);
 
 // Login user
 router.post("/login", loginUser);
+
+//Get current authenticated user
+router.get("/me", protect, getCurrentUser);
 
 export default router;
