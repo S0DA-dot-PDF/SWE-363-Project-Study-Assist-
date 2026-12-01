@@ -1,7 +1,11 @@
 import User from "../models/User.js";
 import crypto from "crypto";
 import { sendVerificationEmail } from "../services/emailService.js";
-import generateToken from "../utils/generateToken.js";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+} from "../utils/generateToken.js";
+import jwt from "jsonwebtoken";
 
 // Register a new user
 export const registerUser = async (req, res) => {
@@ -332,26 +336,38 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    // Successful login resets failed attempts
-    user.failedLoginAttempts = 0;
-    user.lockUntil = null;
+// Successful login resets failed attempts
+user.failedLoginAttempts = 0;
+user.lockUntil = null;
 
-    await user.save();
-    const accessToken = generateToken(user._id);
-    return res.status(200).json({
-      success: true,
-      message: "Login successful.",
-      accessToken,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        educatorApprovalStatus: user.educatorApprovalStatus,
-        isEmailVerified: user.isEmailVerified,
-        accountStatus: user.accountStatus,
-      },
-    });
+// Generate access and refresh tokens
+const accessToken = generateAccessToken(user._id);
+const refreshToken = generateRefreshToken(user._id);
+
+// Store only the hashed refresh token
+user.refreshToken = crypto
+  .createHash("sha256")
+  .update(refreshToken)
+  .digest("hex");
+
+await user.save();
+
+return res.status(200).json({
+  success: true,
+  message: "Login successful.",
+  accessToken,
+  refreshToken,
+  user: {
+    id: user._id,
+    fullName: user.fullName,
+    email: user.email,
+    role: user.role,
+    educatorApprovalStatus: user.educatorApprovalStatus,
+    isEmailVerified: user.isEmailVerified,
+    accountStatus: user.accountStatus,
+  },
+});
+
   } catch (error) {
     console.error("Login error:", error.message);
 
@@ -376,4 +392,105 @@ export const getCurrentUser = async (req, res) => {
       accountStatus: req.user.accountStatus,
     },
   });
+};
+
+export const refreshAccessToken = async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+
+    if (!refreshToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Refresh token is required.",
+      });
+    }
+
+    const decoded = jwt.verify(
+      refreshToken,
+      process.env.JWT_REFRESH_SECRET
+    );
+
+    const user = await User.findById(decoded.userId)
+      .select("+refreshToken");
+
+    if (!user || !user.refreshToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token.",
+      });
+    }
+
+    const hashedRefreshToken = crypto
+      .createHash("sha256")
+      .update(refreshToken)
+      .digest("hex");
+
+    if (hashedRefreshToken !== user.refreshToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token.",
+      });
+    }
+
+    if (user.accountStatus === "suspended") {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been suspended.",
+      });
+    }
+
+    const newAccessToken = generateAccessToken(user._id);
+
+    return res.status(200).json({
+      success: true,
+      accessToken: newAccessToken,
+    });
+  } catch (error) {
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError"
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired refresh token.",
+      });
+    }
+
+    console.error("Refresh token error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to refresh authentication.",
+    });
+  }
+};
+
+export const logoutUser = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id)
+      .select("+refreshToken");
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    user.refreshToken = null;
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful.",
+    });
+  } catch (error) {
+    console.error("Logout error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to log out. Please try again.",
+    });
+  }
 };

@@ -6,12 +6,11 @@ import {
   resendVerificationEmail,
   loginUser,
   getCurrentUser,
+  refreshAccessToken,
+  logoutUser,
 } from "../controllers/authController.js";
 
-import {
-  protect,
-  authorizeRoles,
-} from "../middleware/authMiddleware.js";
+import { protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
@@ -27,7 +26,13 @@ router.post("/resend-verification", resendVerificationEmail);
 // Login user
 router.post("/login", loginUser);
 
-//Get current authenticated user
+// Get current authenticated user
 router.get("/me", protect, getCurrentUser);
+
+// Generate a new access token
+router.post("/refresh", refreshAccessToken);
+
+// Logout current user
+router.post("/logout", protect, logoutUser);
 
 export default router;
