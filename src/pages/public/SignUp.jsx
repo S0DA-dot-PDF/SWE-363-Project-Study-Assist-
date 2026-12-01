@@ -6,7 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 function SignUp() {
   const navigate = useNavigate();
 
-//Store the values entered by the user
+  // Store the values entered by the user
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -14,14 +14,15 @@ function SignUp() {
   const [isEducator, setIsEducator] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
-    //Check if all required fields are filled
+    // Check if all required fields are filled
     if (
       name.trim() === "" ||
       email.trim() === "" ||
@@ -31,7 +32,8 @@ function SignUp() {
       setError("Please complete all required fields.");
       return;
     }
-    //Validate the email format
+
+    // Validate the email format
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!validEmail.test(email)) {
@@ -39,8 +41,8 @@ function SignUp() {
       return;
     }
 
-    //Check that the password contains at least 8 characters,
-    //including at least one letter and one number
+    // Check that the password contains at least 8 characters,
+    // including at least one letter and one number
     const validPassword = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
     if (!validPassword.test(password)) {
@@ -55,18 +57,62 @@ function SignUp() {
       return;
     }
 
-    setSuccess(
-      isEducator
-        ? "Your educator request has been sent for approval."
-        : "Account created successfully. Please verify your email."
-    );
+    try {
+      setIsSubmitting(true);
 
-    //Redirect the user to the email verification page after 1.5 seconds
-    setTimeout(() => {
-      navigate("/verify-email", {
-        state: { email: email },
-      });
-    }, 1500);
+      // Send the registration data to the back-end
+      const response = await fetch(
+        "http://localhost:5001/api/auth/register",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            fullName: name.trim(),
+            email: email.trim(),
+            password,
+            confirmPassword,
+            requestEducator: isEducator,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      // Display the error returned by the back-end
+      if (!response.ok) {
+        setError(data.message || "Unable to create account.");
+        return;
+      }
+
+      // Save the email temporarily for the verification page
+      sessionStorage.setItem(
+        "pendingVerificationEmail",
+        email.trim()
+      );
+
+      setSuccess(
+        isEducator
+          ? "Your account was created and your educator request is pending approval."
+          : "Account created successfully. Please verify your email."
+      );
+
+      // Redirect the user to the email verification page
+      setTimeout(() => {
+        navigate("/verify-email", {
+          state: { email: email.trim() },
+        });
+      }, 1500);
+    } catch (error) {
+      console.error("Sign up error:", error);
+
+      setError(
+        "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -103,29 +149,41 @@ function SignUp() {
             onChange={(event) => setPassword(event.target.value)}
           />
 
-          <label htmlFor="confirm-password">Confirm Password</label>
+          <label htmlFor="confirm-password">
+            Confirm Password
+          </label>
           <input
             id="confirm-password"
             type="password"
             placeholder="Confirm your password"
             value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
+            onChange={(event) =>
+              setConfirmPassword(event.target.value)
+            }
           />
 
           <label className="checkbox-label">
             <input
               type="checkbox"
               checked={isEducator}
-              onChange={(event) => setIsEducator(event.target.checked)}
+              onChange={(event) =>
+                setIsEducator(event.target.checked)
+              }
             />
             I am an educator
           </label>
 
-          {error && <p className="error-message">{error}</p>}
+          {error && (
+            <p className="error-message">{error}</p>
+          )}
 
-          {success && <p className="success-message">{success}</p>}
+          {success && (
+            <p className="success-message">{success}</p>
+          )}
 
-          <button type="submit">Sign Up</button>
+          <button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Creating Account..." : "Sign Up"}
+          </button>
         </form>
 
         <p>

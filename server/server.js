@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import cors from "cors";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
@@ -12,6 +13,14 @@ const PORT = process.env.PORT || 5001;
 
 // Connect to MongoDB
 connectDB();
+
+// Allow requests from the React front-end
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    credentials: true,
+  })
+);
 
 // Middleware to read JSON request bodies
 app.use(express.json());
