@@ -1,11 +1,10 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
-
-dotenv.config();
+import ticketRoutes from "./routes/ticketRoutes.js";
 
 const app = express();
 
@@ -16,7 +15,7 @@ connectDB();
 
 // Middleware to read JSON request bodies
 app.use(express.json());
-
+app.use("/api/tickets", ticketRoutes);
 // Authentication routes
 app.use("/api/auth", authRoutes);
 
