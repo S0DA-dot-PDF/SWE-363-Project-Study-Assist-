@@ -257,72 +257,62 @@ export function uploadMaterial(libraryId, { name, file }, onProgress = () => {})
   });
 }
 
+ const API_URL = "http://localhost:5001/api/admin";
 
-const userDelay = (ms = 250) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
-const cloneUser = (u) => {
-  const { password, ...safe } = u;
-  return { ...safe };
+const getAccessToken = () => {
+  return localStorage.getItem("accessToken");
 };
 
-const activeAdminCount = () =>
-  mockUsers.filter(
-    (u) => u.role === "admin" && !u.isSuspended
-  ).length;
+const adminRequest = async (url, options = {}) => {
+  const accessToken = getAccessToken();
 
-const ensureActor = (actorId) => {
-  const actor = mockUsers.find(
-    (u) => String(u.id) === String(actorId)
-  );
-
-  if (
-    !actor ||
-    actor.role !== "admin" ||
-    actor.isSuspended
-  ) {
+  if (!accessToken) {
     throw new Error("NOT_AUTHORIZED");
   }
-};
 
-const targetForUpdate = (actorId, targetId, version) => {
-  ensureActor(actorId);
+  const response = await fetch(`${API_URL}${url}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+      ...options.headers,
+    },
+  });
 
-  if (String(actorId) === String(targetId)) {
-    throw new Error("SELF_ACTION");
+  const data = await response.json();
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(data.message || "NOT_AUTHORIZED");
+    }
+
+    if (response.status === 404) {
+      throw new Error("NOT_FOUND");
+    }
+
+    throw new Error(
+      data.message || "Unable to complete this action."
+    );
   }
 
-  const target = mockUsers.find(
-    (u) => String(u.id) === String(targetId)
-  );
-
-  if (!target) throw new Error("NOT_FOUND");
-
-  if ((target.version ?? 1) !== version) {
-    throw new Error("STALE_RECORD");
-  }
-
-  return target;
+  return data;
 };
 
-const protectLastAdmin = (target) => {
-  if (
-    target.role === "admin" &&
-    !target.isSuspended &&
-    activeAdminCount() <= 1
-  ) {
-    throw new Error("LAST_ADMIN");
-  }
-};
-
-const touch = (target) => {
-  target.version = (target.version ?? 1) + 1;
-  return cloneUser(target);
-};
+const mapUser = (user) => ({
+  id: user._id || user.id,
+  name: user.fullName,
+  email: user.email,
+  role: user.role,
+  isSuspended: user.accountStatus === "suspended",
+  isVerified: user.isEmailVerified,
+  educatorRequestStatus: user.educatorApprovalStatus,
+  isApproved: user.educatorApprovalStatus === "approved",
+  version: user.__v ?? 1,
+});
 
 export async function getUsers() {
-  await userDelay();
-  return mockUsers.map(cloneUser);
+  const data = await adminRequest("/users");
+  return data.users.map(mapUser);
 }
 
 export async function changeUserRole(
@@ -331,33 +321,15 @@ export async function changeUserRole(
   role,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  const data = await adminRequest(
+    `/users/${targetId}/role`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }
   );
 
-  if (!["student", "educator", "admin"].includes(role)) {
-    throw new Error("INVALID_ROLE");
-  }
-
-  if (target.role === "admin" && role !== "admin") {
-    protectLastAdmin(target);
-  }
-
-  target.role = role;
-
-  if (role === "educator") {
-    target.isApproved = true;
-    target.educatorRequestStatus = "approved";
-  } else {
-    target.isApproved = true;
-    target.educatorRequestStatus = undefined;
-  }
-
-  return touch(target);
+  return mapUser(data.user);
 }
 
 export async function suspendUser(
@@ -366,28 +338,15 @@ export async function suspendUser(
   reason,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  await adminRequest(
+    `/users/${targetId}/suspend`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ reason }),
+    }
   );
 
-  if (!reason?.trim()) {
-    throw new Error("REASON_REQUIRED");
-  }
-
-  if (target.isSuspended) {
-    throw new Error("ALREADY_SUSPENDED");
-  }
-
-  protectLastAdmin(target);
-
-  target.isSuspended = true;
-  target.suspensionReason = reason.trim();
-
-  return touch(target);
+  return true;
 }
 
 export async function reactivateUser(
@@ -395,22 +354,14 @@ export async function reactivateUser(
   targetId,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  await adminRequest(
+    `/users/${targetId}/reactivate`,
+    {
+      method: "PATCH",
+    }
   );
 
-  if (!target.isSuspended) {
-    throw new Error("NOT_SUSPENDED");
-  }
-
-  target.isSuspended = false;
-  target.suspensionReason = undefined;
-
-  return touch(target);
+  return true;
 }
 
 export async function deleteUser(
@@ -419,21 +370,13 @@ export async function deleteUser(
   reason,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  await adminRequest(
+    `/users/${targetId}`,
+    {
+      method: "DELETE",
+      body: JSON.stringify({ reason }),
+    }
   );
-
-  if (!reason?.trim()) {
-    throw new Error("REASON_REQUIRED");
-  }
-
-  protectLastAdmin(target);
-
-  mockUsers.splice(mockUsers.indexOf(target), 1);
 
   return true;
 }
@@ -444,39 +387,20 @@ export async function reviewEducatorRequest(
   decision,
   version
 ) {
-  await userDelay();
+  const endpoint =
+    decision === "approve"
+      ? "approve-educator"
+      : "reject-educator";
 
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  const data = await adminRequest(
+    `/users/${targetId}/${endpoint}`,
+    {
+      method: "PATCH",
+    }
   );
 
-  if (
-    decision !== "approve" &&
-    decision !== "reject"
-  ) {
-    throw new Error("INVALID_DECISION");
-  }
-
-  const pending =
-    target.educatorRequestStatus === "pending" ||
-    (target.role === "educator" &&
-      !target.isApproved &&
-      target.educatorRequestStatus !== "rejected");
-
-  if (!pending || target.isSuspended) {
-    throw new Error("REQUEST_NOT_PENDING");
-  }
-
-  target.educatorRequestStatus =
-    decision === "approve" ? "approved" : "rejected";
-
-  target.isApproved = decision === "approve";
-
-  return touch(target);
+  return mapUser(data.user);
 }
-
 
 /**
  * STU-02 My Quizzes

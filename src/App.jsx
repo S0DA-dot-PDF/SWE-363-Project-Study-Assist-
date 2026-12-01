@@ -170,15 +170,6 @@ function App() {
          path="/educator/analytics"
          element={<EducatorRoute><QuizAnalytics /></EducatorRoute>}
        />
-
-        <Route
-        path="/admin-dashboard"
-        element={
-          <ProtectedRoute>
-            <AdminDashboard />
-          </ProtectedRoute>
-        }
-        />
         <Route
           path="/my-quizzes"
           element={
@@ -187,7 +178,14 @@ function App() {
             </ProtectedRoute>
           }
         />
-       <Route path="/admin/users" element={<UserManagement />} />
+       <Route
+          path="/admin/users"
+          element={
+            <AdminRoute>
+              <UserManagement />
+            </AdminRoute>
+          }
+        />
        <Route
          path="/comments"
          element={<ProtectedRoute><Comments /></ProtectedRoute>}

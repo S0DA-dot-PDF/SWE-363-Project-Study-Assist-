@@ -2,30 +2,30 @@
 //Importing Tools
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { mockUsers } from "../data/mockUsers";
 
 //Creating the component
 function Login() {
   const navigate = useNavigate();
 
-  //Storing user data
+  // Storing user data
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  //Handling form submission
-  const handleSubmit = (event) => {
+  // Handling form submission
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
 
-    //Checking for empty fields
+    // Checking for empty fields
     if (email.trim() === "" || password.trim() === "") {
       setError("Please enter your email and password.");
       return;
     }
 
-    //Email verification
+    // Email verification
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!validEmail.test(email)) {
@@ -33,40 +33,66 @@ function Login() {
       return;
     }
 
-    const user = mockUsers.find(
-  (user) => user.email === email && user.password === password
-);
-    //Verifying login credentials
-    if (!user) {
-    setError("Incorrect email or password.");
-    return;
-    }
+    try {
+      setIsSubmitting(true);
 
-    if (user.isSuspended) {
-    setError("Your account has been suspended. Contact support.");
-    return;
-    }
+      // Send login credentials to the back-end
+      const response = await fetch(
+        "http://localhost:5001/api/auth/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+          }),
+        }
+      );
 
-    if (!user.isVerified) {
-    setError("Please verify your email before logging in.");
-    return;
-    }
+      const data = await response.json();
 
-    if (user.role === "educator" && !user.isApproved) {
-    setError("Your educator account is waiting for approval.");
-    return;
-    }
+      // Display the error returned by the back-end
+      if (!response.ok) {
+        setError(data.message || "Unable to log in.");
+        return;
+      }
 
-    localStorage.setItem("currentUser", JSON.stringify(user));
+      // Store authentication tokens
+      localStorage.setItem(
+        "accessToken",
+        data.accessToken
+      );
 
-    //Redirect all authenticated users to the role-based dashboard
-    if (
-      user.role === "student" ||
-      user.role === "educator"
-    ) {
-      navigate("/dashboard");
-    } else if (user.role === "admin") {
-      navigate("/admin-dashboard");
+      localStorage.setItem(
+        "refreshToken",
+        data.refreshToken
+      );
+
+      // Store the authenticated user
+      localStorage.setItem(
+        "currentUser",
+        JSON.stringify(data.user)
+      );
+
+      // Redirect the user based on their role
+      if (
+        data.user.role === "student" ||
+        data.user.role === "educator"
+      ) {
+        navigate("/dashboard");
+      } else if (data.user.role === "admin") {
+        navigate("/admin-dashboard");
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+
+      setError(
+        "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -97,12 +123,21 @@ function Login() {
             onChange={(event) => setPassword(event.target.value)}
           />
 
-          {error && <p className="error-message">{error}</p>}
+          {error && (
+            <p className="error-message">{error}</p>
+          )}
 
-          <button type="submit">Log In</button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Logging In..." : "Log In"}
+          </button>
         </form>
 
-        <Link to="/reset-password">Forgot password?</Link>
+        <Link to="/reset-password">
+          Forgot password?
+        </Link>
 
         <p>
           Do not have an account?{" "}

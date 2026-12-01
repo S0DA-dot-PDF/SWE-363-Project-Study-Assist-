@@ -1,25 +1,131 @@
 //PUB-04
 //Importing Tools
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 function VerifyEmail() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  //Get the email passed from the previous page
-  const email = location.state?.email || "your email address";
+  // Get the email from Sign Up or temporary session storage
+  const email =
+    location.state?.email ||
+    sessionStorage.getItem("pendingVerificationEmail") ||
+    "";
 
   const [message, setMessage] = useState(
     "A verification link has been sent to your email."
   );
+  const [error, setError] = useState("");
+  const [isVerified, setIsVerified] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
 
-  //Resend the verification link
-  const handleResend = () => {
-    setMessage(`A new verification link has been sent to ${email}.`);
+  // Verify the email automatically when the page contains a token
+  useEffect(() => {
+    const verifyEmail = async () => {
+      const params = new URLSearchParams(location.search);
+      const token = params.get("token");
+
+      // No token means the user came here after Sign Up
+      if (!token) {
+        return;
+      }
+
+      try {
+        setIsVerifying(true);
+        setError("");
+        setMessage("");
+
+        const response = await fetch(
+          `http://localhost:5001/api/auth/verify-email?token=${encodeURIComponent(
+            token
+          )}`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          setError(
+            data.message ||
+              "Unable to verify your email. The link may be invalid or expired."
+          );
+          return;
+        }
+
+        setIsVerified(true);
+
+        // Remove the temporary email after successful verification
+        sessionStorage.removeItem("pendingVerificationEmail");
+
+        setMessage(
+          "Your email has been verified successfully. You can now log in."
+        );
+      } catch (error) {
+        console.error("Email verification error:", error);
+
+        setError(
+          "Unable to connect to the server. Please try again."
+        );
+      } finally {
+        setIsVerifying(false);
+      }
+    };
+
+    verifyEmail();
+  }, [location.search]);
+
+  // Resend the verification link
+  const handleResend = async () => {
+    if (!email) {
+      setError(
+        "Email address is unavailable. Please return to Sign Up and try again."
+      );
+      return;
+    }
+
+    try {
+      setIsResending(true);
+      setError("");
+      setMessage("");
+
+      const response = await fetch(
+        "http://localhost:5001/api/auth/resend-verification",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(
+          data.message || "Unable to resend verification email."
+        );
+        return;
+      }
+
+      setMessage(
+        `A new verification link has been sent to ${email}.`
+      );
+    } catch (error) {
+      console.error("Resend verification error:", error);
+
+      setError(
+        "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setIsResending(false);
+    }
   };
 
-  //Navigate to the login page
+  // Navigate to the login page
   const handleVerify = () => {
     navigate("/login");
   };
@@ -29,24 +135,48 @@ function VerifyEmail() {
       <section className="verify-card">
         <h1>Verify Your Email</h1>
 
-        <p>
-          Please check your email and click the verification link to activate
-          your account.
-        </p>
+        {isVerifying ? (
+          <p>Verifying your email...</p>
+        ) : (
+          <>
+            {!isVerified && (
+              <p>
+                Please check your email and click the verification
+                link to activate your account.
+              </p>
+            )}
 
-        <p className="email-text">{email}</p>
+            {email && (
+              <p className="email-text">{email}</p>
+            )}
 
-        {message && <p className="success-message">{message}</p>}
+            {message && (
+              <p className="success-message">{message}</p>
+            )}
 
-        <button type="button" onClick={handleResend}>
-          Resend Link
-        </button>
+            {error && (
+              <p className="error-message">{error}</p>
+            )}
 
-        <button type="button" onClick={handleVerify}>
-          I Verified My Email
-        </button>
+            {!isVerified && (
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={isResending}
+              >
+                {isResending ? "Sending..." : "Resend Link"}
+              </button>
+            )}
 
-        <Link to="/login">Back to Log In</Link>
+            {isVerified && (
+              <button type="button" onClick={handleVerify}>
+                Continue to Log In
+              </button>
+            )}
+
+            <Link to="/login">Back to Log In</Link>
+          </>
+        )}
       </section>
     </main>
   );

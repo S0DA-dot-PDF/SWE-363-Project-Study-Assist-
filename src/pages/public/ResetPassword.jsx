@@ -1,50 +1,82 @@
 //PUB-05
-import { mockUsers } from "../data/mockUsers";
+//Importing Tools
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 function ResetPassword() {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  //Store the email and new password information
+  // Get the reset token from the email link
+  const params = new URLSearchParams(location.search);
+  const token = params.get("token");
+
+  // Store the email and new password information
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  //Control the current step and form messages
-  const [step, setStep] = useState("email");
+  // Store form messages and loading states
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  //validate the email and check if the user exists
-  const handleSendLink = (event) => {
-  event.preventDefault();
+  // Send the password reset link
+  const handleSendLink = async (event) => {
+    event.preventDefault();
 
-  setError("");
-  setSuccess("");
+    setError("");
+    setSuccess("");
 
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  if (!validEmail.test(email)) {
-    setError("Please enter a valid email address.");
-    return;
-  }
+    if (!validEmail.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
 
-  const userExists = mockUsers.some(
-    (user) => user.email.toLowerCase() === email.toLowerCase()
-  );
+    try {
+      setIsSubmitting(true);
 
-  if (!userExists) {
-    setError("No account was found with this email address.");
-    return;
-  }
+      const response = await fetch(
+        "http://localhost:5001/api/auth/forgot-password",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: email.trim(),
+          }),
+        }
+      );
 
-  //move to the new password step
-  setStep("password");
-};
+      const data = await response.json();
 
-//Validate and save the new password
-  const handleSavePassword = (event) => {
+      if (!response.ok) {
+        setError(
+          data.message ||
+            "Unable to process the password reset request."
+        );
+        return;
+      }
+
+      setSuccess(
+        "If an account exists for this email, a password reset link has been sent."
+      );
+    } catch (error) {
+      console.error("Forgot password error:", error);
+
+      setError(
+        "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Validate and save the new password
+  const handleSavePassword = async (event) => {
     event.preventDefault();
 
     setError("");
@@ -64,23 +96,70 @@ function ResetPassword() {
       return;
     }
 
-    setSuccess("Your password has been changed successfully.");
+    if (!token) {
+      setError(
+        "The password reset link is missing or invalid."
+      );
+      return;
+    }
 
-    setTimeout(() => {
-      navigate("/login");
-    }, 1500);
+    try {
+      setIsSubmitting(true);
+
+      const response = await fetch(
+        `http://localhost:5001/api/auth/reset-password?token=${encodeURIComponent(
+          token
+        )}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            password,
+            confirmPassword,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(
+          data.message ||
+            "Unable to reset your password."
+        );
+        return;
+      }
+
+      setSuccess(
+        "Your password has been changed successfully."
+      );
+
+      setTimeout(() => {
+        navigate("/login");
+      }, 1500);
+    } catch (error) {
+      console.error("Reset password error:", error);
+
+      setError(
+        "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <main className="reset-page">
       <section className="reset-card">
-        {step === "email" && (
+        {!token && (
           <>
             <h1>Reset Password</h1>
 
             <p>
-              Enter your email address and we will send you a password reset
-              link.
+              Enter your email address and we will send you a
+              password reset link.
             </p>
 
             <form onSubmit={handleSendLink}>
@@ -91,32 +170,50 @@ function ResetPassword() {
                 type="email"
                 placeholder="Enter your email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) =>
+                  setEmail(event.target.value)
+                }
               />
 
-              {error && <p className="error-message">{error}</p>}
-              {success && <p className="success-message">{success}</p>}
+              {error && (
+                <p className="error-message">{error}</p>
+              )}
 
-              <button type="submit">Continue</button>
+              {success && (
+                <p className="success-message">{success}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+              >
+                {isSubmitting
+                  ? "Sending..."
+                  : "Send Reset Link"}
+              </button>
             </form>
           </>
         )}
 
-        {step === "password" && (
+        {token && (
           <>
             <h1>Create New Password</h1>
 
             <p>Enter and confirm your new password.</p>
 
             <form onSubmit={handleSavePassword}>
-              <label htmlFor="new-password">New Password</label>
+              <label htmlFor="new-password">
+                New Password
+              </label>
 
               <input
                 id="new-password"
                 type="password"
                 placeholder="Enter your new password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) =>
+                  setPassword(event.target.value)
+                }
               />
 
               <label htmlFor="confirm-new-password">
@@ -128,13 +225,27 @@ function ResetPassword() {
                 type="password"
                 placeholder="Confirm your new password"
                 value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                onChange={(event) =>
+                  setConfirmPassword(event.target.value)
+                }
               />
 
-              {error && <p className="error-message">{error}</p>}
-              {success && <p className="success-message">{success}</p>}
+              {error && (
+                <p className="error-message">{error}</p>
+              )}
 
-              <button type="submit">Save New Password</button>
+              {success && (
+                <p className="success-message">{success}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+              >
+                {isSubmitting
+                  ? "Saving..."
+                  : "Save New Password"}
+              </button>
             </form>
           </>
         )}
