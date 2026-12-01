@@ -8,6 +8,8 @@ import {
   getCurrentUser,
   refreshAccessToken,
   logoutUser,
+  forgotPassword,
+  resetPassword,
 } from "../controllers/authController.js";
 
 import { protect } from "../middleware/authMiddleware.js";
@@ -34,5 +36,11 @@ router.post("/refresh", refreshAccessToken);
 
 // Logout current user
 router.post("/logout", protect, logoutUser);
+
+// Request a password reset
+router.post("/forgot-password", forgotPassword);
+
+// Reset password using the reset token
+router.post("/reset-password", resetPassword);
 
 export default router;

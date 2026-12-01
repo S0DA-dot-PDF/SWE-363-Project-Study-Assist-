@@ -24,3 +24,19 @@ export const sendVerificationEmail = async (email, verificationUrl) => {
     `,
   });
 };
+
+export const sendPasswordResetEmail = async (email, resetUrl) => {
+  await transporter.sendMail({
+    from: `"Study Assist" <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject: "Reset your Study Assist password",
+    text: `Reset your password by opening this link: ${resetUrl}`,
+    html: `
+      <h2>Reset your Study Assist password</h2>
+      <p>Click the link below to choose a new password:</p>
+      <p><a href="${resetUrl}">Reset Password</a></p>
+      <p>This link expires in 30 minutes.</p>
+      <p>If you did not request a password reset, you can ignore this email.</p>
+    `,
+  });
+};

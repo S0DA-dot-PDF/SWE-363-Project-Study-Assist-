@@ -1,6 +1,9 @@
 import User from "../models/User.js";
 import crypto from "crypto";
-import { sendVerificationEmail } from "../services/emailService.js";
+import {
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+} from "../services/emailService.js";
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -491,6 +494,162 @@ export const logoutUser = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to log out. Please try again.",
+    });
+  }
+};
+
+// Request a password reset
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required.",
+      });
+    }
+
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+    });
+
+    // Return the same response even if the account does not exist
+    // to avoid revealing registered email addresses.
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message:
+          "If an account exists for this email, a password reset link will be sent.",
+      });
+    }
+
+    // Generate a secure reset token
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    // Store only the hashed token
+    const hashedResetToken = crypto
+      .createHash("sha256")
+      .update(resetToken)
+      .digest("hex");
+
+    user.passwordResetToken = hashedResetToken;
+
+    // Reset token expires after 30 minutes
+    user.passwordResetExpires = new Date(
+      Date.now() + 30 * 60 * 1000
+    );
+
+    await user.save();
+
+    const resetUrl =
+      `${process.env.CLIENT_URL}/reset-password?token=${resetToken}`;
+
+    await sendPasswordResetEmail(user.email, resetUrl);
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "If an account exists for this email, a password reset link will be sent.",
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Unable to process the password reset request. Please try again.",
+    });
+  }
+};
+
+// Reset password using a valid reset token
+export const resetPassword = async (req, res) => {
+  try {
+    const { token } = req.query;
+    const { password, confirmPassword } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset token is required.",
+      });
+    }
+
+    if (!password || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Password and confirmation are required.",
+      });
+    }
+
+    // Validate password requirements
+    const hasLetter = /[A-Za-z]/.test(password);
+    const hasNumber = /\d/.test(password);
+
+    if (password.length < 8 || !hasLetter || !hasNumber) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Password must be at least 8 characters and include a letter and a number.",
+      });
+    }
+
+    if (password !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match.",
+      });
+    }
+
+    // Hash the token received from the reset URL
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(token)
+      .digest("hex");
+
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: new Date() },
+    }).select(
+      "+passwordResetToken +passwordResetExpires +refreshToken"
+    );
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset link is invalid or has expired.",
+      });
+    }
+
+    // Set the new password.
+    // User model will hash it automatically before saving.
+    user.password = password;
+
+    // Make the reset token single-use
+    user.passwordResetToken = null;
+    user.passwordResetExpires = null;
+
+    // Revoke the existing login session
+    user.refreshToken = null;
+
+    // Clear login lock information
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "Password reset successfully. Please log in with your new password.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reset password. Please try again.",
     });
   }
 };
