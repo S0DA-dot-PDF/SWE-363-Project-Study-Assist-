@@ -1,4 +1,5 @@
 // ADM-01
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Users,
@@ -7,30 +8,63 @@ import {
   UserCheck,
   User,
 } from "lucide-react";
+import { getUsers } from "../data";
 
 function AdminDashboard() {
-  //Temporary data before connecting to a database
-  const pendingEducatorRequests = 3;
+  // Temporary data before connecting support tickets to a database
   const newSupportTickets = 5;
-  //Retrieve the currently logged-in admin information
+
+  // Store the real number of pending educator requests
+  const [pendingEducatorRequests, setPendingEducatorRequests] =
+    useState(0);
+
+  // Retrieve the currently logged-in admin information
   const currentUser = JSON.parse(
     localStorage.getItem("currentUser")
-    );
+  );
+
+  // Get pending educator requests from the back-end
+  useEffect(() => {
+    const loadPendingEducatorRequests = async () => {
+      try {
+        const users = await getUsers();
+
+        const pendingCount = users.filter(
+          (user) =>
+            user.educatorRequestStatus === "pending" ||
+            (user.role === "educator" &&
+              !user.isApproved &&
+              user.educatorRequestStatus !== "rejected")
+        ).length;
+
+        setPendingEducatorRequests(pendingCount);
+      } catch (error) {
+        console.error(
+          "Unable to load pending educator requests:",
+          error
+        );
+      }
+    };
+
+    loadPendingEducatorRequests();
+  }, []);
 
   return (
     <main className="admin-page">
       <section className="admin-header">
         <div>
-            <p className="welcome-text">Welcome back,</p>
-            <h1>{currentUser.name}</h1>
-            <p>Manage users, support tickets, and advertisements.</p>
+          <p className="welcome-text">Welcome back,</p>
+          <h1>{currentUser.fullName}</h1>
+          <p>
+            Manage users, support tickets, and advertisements.
+          </p>
         </div>
 
         <Link to="/profile" className="profile-link">
-            <User size={18} />
-            View Profile
+          <User size={18} />
+          View Profile
         </Link>
-        </section>
+      </section>
 
       <section className="admin-statistics">
         <div className="admin-stat-card">
@@ -47,13 +81,19 @@ function AdminDashboard() {
       </section>
 
       <section className="admin-actions">
-        <Link to="/admin/users" className="admin-action-card">
+        <Link
+          to="/admin/users"
+          className="admin-action-card"
+        >
           <Users size={36} />
           <h2>User Management</h2>
           <p>Review and manage user accounts.</p>
         </Link>
 
-        <Link to="/admin/tickets" className="admin-action-card">
+        <Link
+          to="/admin/tickets"
+          className="admin-action-card"
+        >
           <Headphones size={36} />
           <h2>Support Tickets</h2>
           <p>Review submitted problem reports.</p>
