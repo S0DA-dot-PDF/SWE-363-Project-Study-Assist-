@@ -6,6 +6,7 @@ import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
+import liveMatchRoutes from "./routes/liveMatchRoutes.js";
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use(
 // Middleware to read JSON request bodies
 app.use(express.json());
 app.use("/api/tickets", ticketRoutes);
+app.use("/api/live-matches", liveMatchRoutes);
 // Authentication routes
 app.use("/api/auth", authRoutes);
 
