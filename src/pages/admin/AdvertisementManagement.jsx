@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  createAdvertisement,
+  uploadAdvertisementPng,
+  publishAdvertisement,
+} from "../data/index.js";
 
 function AdvertisementManagement({
   advertisements,
@@ -8,7 +13,8 @@ function AdvertisementManagement({
 }) {
   const [error, setError] = useState("");
   const [previewAdvertisement, setPreviewAdvertisement] = useState(null);
-
+  const [sponsor, setSponsor] = useState("");
+  const [isPublishing, setIsPublishing] = useState(false);
 function handleUpload(event) {
   const file = event.target.files[0];
 
@@ -16,38 +22,65 @@ function handleUpload(event) {
     return;
   }
 
-  const isImage = file.type.startsWith("image/");
-  const isVideo = file.type.startsWith("video/");
-
-  if (!isImage && !isVideo) {
-    setError("Only image and video files are allowed.");
+  if (file.type !== "image/png" || file.size > 5 * 1024 * 1024) {
+    setError("Choose a PNG image no larger than 5 MB.");
     return;
   }
-
+  
   const newAdvertisement = {
     id: Date.now(),
     name: file.name,
     type: file.type,
     url: URL.createObjectURL(file),
+    file,
   };
 
   setPreviewAdvertisement(newAdvertisement);
   setError("");
 }
 
-function selectAdvertisement(advertisement) {
-  const confirmed = window.confirm(
-    "Publish this advertisement on user dashboards?"
-  );
+async function selectAdvertisement(advertisement) {
+  if (isPublishing) return;
 
-  if (confirmed) {
-    setActiveAdvertisement(advertisement);
+  if (!advertisement.serverId && (!advertisement.file || !sponsor.trim())) {
+    setError("Choose a PNG and enter a sponsor before publishing.");
+    return;
+  }
 
-    if (!advertisements.some((ad) => ad.id === advertisement.id)) {
-      setAdvertisements([...advertisements, advertisement]);
+  if (!window.confirm("Publish this advertisement on user dashboards?")) return;
+
+  setIsPublishing(true);
+  setError("");
+  let draft = advertisement;
+
+  try {
+    if (!draft.serverId) {
+      const saved = await createAdvertisement({
+        title: draft.name,
+        sponsor: sponsor.trim(),
+      });
+      draft = { ...draft, serverId: saved._id };
+      setPreviewAdvertisement(draft);
     }
 
+    if (!draft.uploaded) {
+      await uploadAdvertisementPng(draft.serverId, draft.file);
+      draft = { ...draft, uploaded: true };
+      setPreviewAdvertisement(draft);
+    }
+
+    await publishAdvertisement(draft.serverId);
+
+    setActiveAdvertisement(draft);
+    setAdvertisements((previous) => [
+      ...previous.filter((ad) => ad.id !== draft.id),
+      draft,
+    ]);
     setPreviewAdvertisement(null);
+  } catch (error) {
+    setError(error.message);
+  } finally {
+    setIsPublishing(false);
   }
 }
 
@@ -66,17 +99,24 @@ function selectAdvertisement(advertisement) {
 
       <section className="card p-4 mb-4">
         <h2 className="h5">Upload New Advertisement</h2>
-
         <label htmlFor="advertisement-file" className="form-label">
-          Choose an image or video
+          Choose a PNG image
         </label>
-
         <input
           id="advertisement-file"
-          className="form-control"
+          className="form-control mb-3"
           type="file"
-          accept="image/*,video/*"
+          accept="image/png"
           onChange={handleUpload}
+          disabled={isPublishing}
+        />
+        <label htmlFor="advertisement-sponsor">Sponsor</label>
+        <input
+          id="advertisement-sponsor"
+          className="form-control"
+          value={sponsor}
+          onChange={(event) => setSponsor(event.target.value)}
+          disabled={isPublishing}
         />
 
         {error && <p className="error-message">{error}</p>}

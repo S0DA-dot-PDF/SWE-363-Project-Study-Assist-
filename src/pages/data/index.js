@@ -297,6 +297,29 @@ const adminRequest = async (url, options = {}) => {
 
   return data;
 };
+export async function createAdvertisement({ title, sponsor }) {
+  const data = await adminRequest("/advertisements", {
+    method: "POST",
+    body: JSON.stringify({ title, sponsor }),
+  });
+
+  return data.advertisement;
+}
+
+export function uploadAdvertisementPng(id, file) {
+  return adminRequest(`/advertisements/${id}/media`, {
+    method: "PUT",
+    headers: { "Content-Type": "image/png" },
+    body: file,
+  });
+}
+
+export function publishAdvertisement(id) {
+  return adminRequest(`/advertisements/${id}/publish`, {
+    method: "PUT",
+  });
+}
+
 
 const mapUser = (user) => ({
   id: user._id || user.id,

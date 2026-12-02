@@ -44,6 +44,63 @@ useEffect(() => {
   }
 }, [currentUser?.id]);
 
+const [publishedAd, setPublishedAd] = useState(null);
+const [isAdLoading, setIsAdLoading] = useState(true);
+useEffect(() => {
+  const token = localStorage.getItem("accessToken");
+  if (!token) {
+    setIsAdLoading(false);
+    return;
+  }
+
+  const apiOrigin = import.meta.env.VITE_API_ORIGIN || "http://localhost:5001";
+  const controller = new AbortController();
+  const options = {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: controller.signal,
+  };
+  let imageUrl;
+
+  async function loadPublishedAd() {
+    try {
+      const response = await fetch(`${apiOrigin}/api/advertisements/active`, options);
+      if (!response.ok) throw new Error(`Ad lookup returned ${response.status}`);
+
+      const { advertisement } = await response.json();
+      if (!advertisement) return;
+
+      const media = await fetch(`${apiOrigin}${advertisement.url}`, options);
+      if (!media.ok) throw new Error(`Ad image returned ${media.status}`);
+
+      const blob = await media.blob();
+      if (controller.signal.aborted) return;
+
+      imageUrl = URL.createObjectURL(blob);
+      const image = new Image();
+      image.src = imageUrl;
+      await image.decode();
+      if (controller.signal.aborted) return;
+      setPublishedAd({ ...advertisement, url: imageUrl });
+     } catch (error) {
+        if (!controller.signal.aborted) {
+          console.warn("Could not load the published ad:", error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsAdLoading(false);
+        }
+      }
+  }
+
+  loadPublishedAd();
+
+  return () => {
+    controller.abort();
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+  };
+}, []);
+
+const displayedAd = publishedAd ?? activeAdvertisement;
 
   //Identify the user's role
   const isStudent = currentUser.role === "student";
@@ -53,6 +110,10 @@ useEffect(() => {
     ? `/libraries/${ownedLibrary.id}/flashcards/create`
     : "/libraries/create";
   const demoFlashcardSet = mockFlashcardSets[0];
+
+  if (isAdLoading) {
+    return <p role="status">Loading dashboard…</p>;
+  }
 
   return (
     <main className="dashboard-page">
@@ -70,15 +131,15 @@ useEffect(() => {
           View Profile
         </Link>
       </section>
-{activeAdvertisement && (
-        <section className="dashboard-ad">
-          {activeAdvertisement.type.startsWith("image/") ? (
-            <img src={activeAdvertisement.url} alt="Advertisement" />
-          ) : (
-            <video src={activeAdvertisement.url} controls />
-          )}
-        </section>
-      )}
+    {displayedAd?.url && displayedAd?.type && (
+      <div className="dashboard-ad">
+        {displayedAd.type.startsWith("image/") ? (
+          <img src={displayedAd.url} alt={displayedAd.title || "Advertisement"} />
+        ) : (
+          <video src={displayedAd.url} controls />
+        )}
+      </div>
+    )}
       <section className="dashboard-shortcuts">
         <Link to="/libraries" className="dashboard-card">
           <BookOpen className="dashboard-icon" size={32} />
