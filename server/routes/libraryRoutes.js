@@ -3,6 +3,8 @@ import express from "express";
 import {
   createLibrary,
   getLibraries,
+  getLibraryById,
+  updateLibrary,
 } from "../controllers/libraryController.js";
 
 import {
@@ -28,4 +30,19 @@ router.get(
   getLibraries
 );
 
+// Get a specific accessible library
+router.get(
+  "/:id",
+  protect,
+  authorizeRoles("student", "educator"),
+  getLibraryById
+);
+
+// Update a library (owner only)
+router.patch(
+  "/:id",
+  protect,
+  authorizeRoles("student", "educator"),
+  updateLibrary
+);
 export default router;
