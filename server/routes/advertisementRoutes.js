@@ -47,7 +47,11 @@ router.post("/", protect, authorizeRoles("admin"), async (req, res) => {
     });
   }
 });
-const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
+const imageFormats = {
+  "image/png": { extension: "png", signature: Buffer.from("89504e470d0a1a0a", "hex") },
+  "image/jpeg": { extension: "jpg", signature: Buffer.from("ffd8ff", "hex") },
+};
+express.raw({ type: Object.keys(imageFormats), limit: "5mb" }),
 
 router.put(
   "/:id/media",
@@ -61,9 +65,12 @@ router.put(
       return res.status(400).json({ message: "Invalid advertisement ID." });
     }
 
-    if (!req.is("image/png") || !Buffer.isBuffer(req.body) ||
-        !req.body.subarray(0, 8).equals(pngSignature)) {
-      return res.status(415).json({ message: "Send a PNG image." });
+    const mimeType = req.is(Object.keys(imageFormats));
+    const format = mimeType ? imageFormats[mimeType] : null;
+
+    if (!format || !Buffer.isBuffer(req.body) ||
+        !req.body.subarray(0, format.signature.length).equals(format.signature)) {
+      return res.status(415).json({ message: "Send a PNG or JPEG image." });
     }
 
     try {
@@ -75,7 +82,11 @@ router.put(
         return res.status(409).json({ message: "This ad already has media." });
       }
 
-      const mediaId = await storeAdvertisementMedia(req.body, `${id}.png`, "image/png");
+      const mediaId = await storeAdvertisementMedia(
+        req.body,
+        `${id}.${format.extension}`,
+        mimeType
+      );
       const result = await Advertisement.updateOne(
         { _id: id, mediaId: null },
         { $set: { mediaId } }
@@ -113,10 +124,25 @@ router.put("/:id/publish", protect, authorizeRoles("admin"), async (req, res) =>
       return res.status(409).json({ message: "Upload media before publishing." });
     }
 
-    await AdvertisementPublication.updateOne(
+    await AdvertisementPublication.collection.updateOne(
       { _id: "current" },
-      { $set: { advertisementId: ad._id } },
-      { upsert: true, runValidators: true }
+      [
+        {
+          $set: {
+            publishedAdvertisementIds: {
+              $setUnion: [
+                { $ifNull: ["$publishedAdvertisementIds", []] },
+                { $setDifference: [["$advertisementId"], [null]] },
+                [ad._id],
+              ],
+            },
+            advertisementId: ad._id,
+            createdAt: { $ifNull: ["$createdAt", "$$NOW"] },
+            updatedAt: "$$NOW",
+          },
+        },
+      ],
+      { upsert: true }
     );
 
     return res.json({ success: true, advertisementId: ad._id });
@@ -124,6 +150,88 @@ router.put("/:id/publish", protect, authorizeRoles("admin"), async (req, res) =>
     console.error("Advertisement publish failed:", error.message);
     return res.status(500).json({ message: "Unable to publish the advertisement." });
   }
+});
+
+router.get("/history", protect, authorizeRoles("admin"), async (req, res) => {
+  try {
+    const publication = await AdvertisementPublication.findById("current").lean();
+    const ids = [
+      ...(publication?.publishedAdvertisementIds ?? []),
+      ...(publication?.advertisementId ? [publication.advertisementId] : []),
+    ];
+
+    const ads = await Advertisement.find({
+      _id: { $in: ids },
+      mediaId: { $ne: null },
+    })
+      .select("title sponsor createdAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.json({
+      success: true,
+      advertisements: ads.map((ad) => ({
+        id: String(ad._id),
+        title: ad.title,
+        sponsor: ad.sponsor,
+        isActive: String(ad._id) === String(publication?.advertisementId),
+      })),
+    });
+  } catch (error) {
+    console.error("Failed to load advertisement history:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load advertisement history.",
+    });
+  }
+});
+
+router.delete("/active", protect, authorizeRoles("admin"), async (req, res) => {
+  await AdvertisementPublication.updateOne(
+    { _id: "current" },
+    { $set: { advertisementId: null } }
+  );
+
+  return res.json({ success: true });
+});
+
+router.delete("/:id", protect, authorizeRoles("admin"), async (req, res) => {
+  const { id } = req.params;
+
+  if (!/^[a-f0-9]{24}$/i.test(id)) {
+    return res.status(400).json({ message: "Invalid advertisement ID." });
+  }
+
+  const adId = new mongoose.Types.ObjectId(id);
+
+  const result = await AdvertisementPublication.collection.updateOne(
+    {
+      _id: "current",
+      $or: [{ advertisementId: adId }, { publishedAdvertisementIds: adId }],
+    },
+    [
+      {
+        $set: {
+          advertisementId: {
+            $cond: [{ $eq: ["$advertisementId", adId] }, null, "$advertisementId"],
+          },
+          publishedAdvertisementIds: {
+            $setDifference: [
+              { $ifNull: ["$publishedAdvertisementIds", []] },
+              [adId],
+            ],
+          },
+          updatedAt: "$$NOW",
+        },
+      },
+    ]
+  );
+
+  if (!result.matchedCount) {
+    return res.status(404).json({ message: "Advertisement not found in history." });
+  }
+
+  return res.json({ success: true });
 });
 
 export default router;

@@ -1,20 +1,64 @@
-import { useState } from "react";
+import { useState, useEffect} from "react";
 import { Link } from "react-router-dom";
 import {
   createAdvertisement,
-  uploadAdvertisementPng,
+  uploadAdvertisementImage,
   publishAdvertisement,
+  getAdvertisementHistory,
+  getAdvertisementPreview,
+  unpublishAdvertisement,
+  removeAdvertisement,
 } from "../data/index.js";
 
-function AdvertisementManagement({
-  advertisements,
-  setAdvertisements,
-  setActiveAdvertisement,
-}) {
+function AdvertisementManagement() {
   const [error, setError] = useState("");
   const [previewAdvertisement, setPreviewAdvertisement] = useState(null);
   const [sponsor, setSponsor] = useState("");
   const [isPublishing, setIsPublishing] = useState(false);
+  const [savedAds, setSavedAds] = useState([]);
+  const [historyVersion, setHistoryVersion] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getAdvertisementHistory()
+      .then((ads) => {
+        if (!cancelled) setSavedAds(ads);
+      })
+      .catch((error) => {
+        if (!cancelled) setError(error.message);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [historyVersion]);
+
+  const previewUrl = previewAdvertisement?.url;
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  async function previewSavedAd(ad) {
+    setError("");
+
+    try {
+      const file = await getAdvertisementPreview(ad.id);
+      setPreviewAdvertisement({
+        id: ad.id,
+        serverId: ad.id,
+        name: ad.title,
+        type: file.type,
+        url: URL.createObjectURL(file),
+        uploaded: true,
+      });
+    } catch (error) {
+      setError(error.message);
+    }
+  }
 function handleUpload(event) {
   const file = event.target.files[0];
 
@@ -22,8 +66,8 @@ function handleUpload(event) {
     return;
   }
 
-  if (file.type !== "image/png" || file.size > 5 * 1024 * 1024) {
-    setError("Choose a PNG image no larger than 5 MB.");
+  if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    setError("Choose a PNG or JPEG image no larger than 5 MB.");
     return;
   }
   
@@ -43,7 +87,7 @@ async function selectAdvertisement(advertisement) {
   if (isPublishing) return;
 
   if (!advertisement.serverId && (!advertisement.file || !sponsor.trim())) {
-    setError("Choose a PNG and enter a sponsor before publishing.");
+    setError("Choose a PNG/JEPG and enter a sponsor before publishing.");
     return;
   }
 
@@ -64,19 +108,45 @@ async function selectAdvertisement(advertisement) {
     }
 
     if (!draft.uploaded) {
-      await uploadAdvertisementPng(draft.serverId, draft.file);
+      await uploadAdvertisementImage(draft.serverId, draft.file);
       draft = { ...draft, uploaded: true };
       setPreviewAdvertisement(draft);
     }
 
     await publishAdvertisement(draft.serverId);
 
-    setActiveAdvertisement(draft);
-    setAdvertisements((previous) => [
-      ...previous.filter((ad) => ad.id !== draft.id),
-      draft,
-    ]);
+    setHistoryVersion((version) => version + 1);
     setPreviewAdvertisement(null);
+  } catch (error) {
+    setError(error.message);
+  } finally {
+    setIsPublishing(false);
+  }
+}
+
+async function changeAdHistory(ad) {
+  if (isPublishing) return;
+
+  const message = ad
+    ? `Remove "${ad.title}" from previous advertisements?`
+    : "Unpublish the current advertisement? It will stay in history.";
+
+  if (!window.confirm(message)) return;
+
+  setIsPublishing(true);
+  setError("");
+
+  try {
+    if (ad) {
+      await removeAdvertisement(ad.id);
+      if (previewAdvertisement?.serverId === ad.id) {
+        setPreviewAdvertisement(null);
+      }
+    } else {
+      await unpublishAdvertisement();
+    }
+
+    setHistoryVersion((version) => version + 1);
   } catch (error) {
     setError(error.message);
   } finally {
@@ -106,7 +176,7 @@ async function selectAdvertisement(advertisement) {
           id="advertisement-file"
           className="form-control mb-3"
           type="file"
-          accept="image/png"
+          accept="image/png,image/jpeg"
           onChange={handleUpload}
           disabled={isPublishing}
         />
@@ -128,28 +198,19 @@ async function selectAdvertisement(advertisement) {
             <div className="card p-3">
               <h2>Advertisement Preview</h2>
 
-              {previewAdvertisement.type.startsWith("image/") ? (
-                <img
-                  src={previewAdvertisement.url}
-                  alt="Advertisement preview"
-                  className="img-fluid rounded"
-                />
-              ) : (
-                <video
-                  src={previewAdvertisement.url}
-                  className="w-100 rounded"
-                  controls
-                />
-              )}
+              <img
+                src={previewAdvertisement.url}
+                alt="Advertisement preview"
+                className="img-fluid rounded"
+              />
 
               <button
                 type="button"
                 className="btn btn-primary mt-2"
-                onClick={() =>
-                  selectAdvertisement(previewAdvertisement)
-                }
+                onClick={() => selectAdvertisement(previewAdvertisement)}
+                disabled={isPublishing}
               >
-                Publish Advertisement
+                {isPublishing ? "Publishing…" : "Publish Advertisement"}
               </button>
             </div>
           ) : (
@@ -160,22 +221,39 @@ async function selectAdvertisement(advertisement) {
         <aside className="col-md-4">
           <h2>Previous Advertisements</h2>
 
-          {advertisements.length === 0 ? (
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm mb-3"
+            onClick={() => changeAdHistory()}
+            disabled={isPublishing || !savedAds.some((ad) => ad.isActive)}
+          >
+            Unpublish current ad
+          </button>
+
+          {savedAds.length === 0 ? (
             <p>No advertisements have been published.</p>
-          ) : (
-            advertisements.map((advertisement) => (
+          ) : savedAds.map((ad) => (
+            <div key={ad.id} className="ad-history-row mb-2">
               <button
-                key={advertisement.id}
                 type="button"
-                className="btn btn-light w-100 text-start mb-2"
-                onClick={() =>
-                  setPreviewAdvertisement(advertisement)
-                }
+                className="btn btn-light flex-grow-1 text-start"
+                onClick={() => previewSavedAd(ad)}
+                disabled={isPublishing}
               >
-                {advertisement.name}
+                {ad.title}{ad.isActive ? " (Active)" : ""}
               </button>
-            ))
-          )}
+
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm ad-history-remove"
+                aria-label={`Remove ${ad.title} from history`}
+                onClick={() => changeAdHistory(ad)}
+                disabled={isPublishing}
+              >
+                ×
+              </button>
+            </div>
+          ))}
         </aside>
       </div>
     </main>

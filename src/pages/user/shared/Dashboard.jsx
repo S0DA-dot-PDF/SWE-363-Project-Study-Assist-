@@ -133,11 +133,7 @@ const displayedAd = publishedAd ?? activeAdvertisement;
       </section>
     {displayedAd?.url && displayedAd?.type && (
       <div className="dashboard-ad">
-        {displayedAd.type.startsWith("image/") ? (
-          <img src={displayedAd.url} alt={displayedAd.title || "Advertisement"} />
-        ) : (
-          <video src={displayedAd.url} controls />
-        )}
+        <img src={displayedAd.url} alt={displayedAd.title || "Advertisement"} />
       </div>
     )}
       <section className="dashboard-shortcuts">

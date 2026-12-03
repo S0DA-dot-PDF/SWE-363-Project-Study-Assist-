@@ -6,7 +6,11 @@ const advertisementPublicationSchema = new mongoose.Schema(
     advertisementId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Advertisement",
-      required: true,
+      default: null,
+    },
+    publishedAdvertisementIds: {
+      type: [mongoose.Schema.Types.ObjectId],
+      default: [],
     },
   },
   { timestamps: true }

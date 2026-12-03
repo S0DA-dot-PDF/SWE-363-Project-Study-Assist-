@@ -54,7 +54,14 @@ router.get("/:id/media", protect, async (req, res) => {
 
   try {
     const publication = await AdvertisementPublication.findById("current").lean();
-    if (String(publication?.advertisementId) !== id.toLowerCase()) {
+    const requestedId = id.toLowerCase();
+
+    const isCurrent = String(publication?.advertisementId) === requestedId;
+    const isInHistory = (publication?.publishedAdvertisementIds ?? []).some(
+      (adId) => String(adId) === requestedId
+    );
+
+    if (!isCurrent && !(req.user.role === "admin" && isInHistory)) {
       return res.status(404).json({ message: "Advertisement not found." });
     }
 
@@ -68,8 +75,9 @@ router.get("/:id/media", protect, async (req, res) => {
     });
     const file = await bucket.find({ _id: ad.mediaId }).next();
 
-    if (file?.metadata?.mimeType !== "image/png") {
-      return res.status(404).json({ message: "PNG media not found." });
+    const mimeType = file?.metadata?.mimeType;
+    if (!["image/png", "image/jpeg"].includes(mimeType)) {
+      return res.status(404).json({ message: "Advertisement image not found." });
     }
 
     res.set({
