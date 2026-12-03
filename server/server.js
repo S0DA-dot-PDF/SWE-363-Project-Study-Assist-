@@ -5,6 +5,10 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import ticketRoutes from "./routes/ticketRoutes.js";
+import liveMatchRoutes from "./routes/liveMatchRoutes.js";
+import advertisementRoutes from "./routes/advertisementRoutes.js";
+import dashboardAdvertisementRoutes from "./routes/dashboardAdvertisementRoutes.js";
 
 const app = express();
 
@@ -23,7 +27,10 @@ app.use(
 
 // Middleware to read JSON request bodies
 app.use(express.json());
-
+app.use("/api/tickets", ticketRoutes);
+app.use("/api/live-matches", liveMatchRoutes);
+app.use("/api/admin/advertisements", advertisementRoutes);
+app.use("/api/advertisements", dashboardAdvertisementRoutes);
 // Authentication routes
 app.use("/api/auth", authRoutes);
 

@@ -297,6 +297,57 @@ const adminRequest = async (url, options = {}) => {
 
   return data;
 };
+export async function createAdvertisement({ title, sponsor }) {
+  const data = await adminRequest("/advertisements", {
+    method: "POST",
+    body: JSON.stringify({ title, sponsor }),
+  });
+
+  return data.advertisement;
+}
+
+export function uploadAdvertisementImage(id, file) {
+  return adminRequest(`/advertisements/${id}/media`, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+}
+
+export function publishAdvertisement(id) {
+  return adminRequest(`/advertisements/${id}/publish`, {
+    method: "PUT",
+  });
+}
+
+export async function getAdvertisementHistory() {
+  const data = await adminRequest("/advertisements/history");
+  return data.advertisements;
+}
+
+export async function getAdvertisementPreview(id) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
+
+  const url = new URL(`/api/advertisements/${id}/media`, API_URL);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Could not load the ad preview (${response.status}).`);
+  }
+
+  return response.blob();
+}
+
+export function unpublishAdvertisement() {
+  return adminRequest("/advertisements/active", { method: "DELETE" });
+}
+
+export function removeAdvertisement(id) {
+  return adminRequest(`/advertisements/${id}`, { method: "DELETE" });
+}
 
 const mapUser = (user) => ({
   id: user._id || user.id,
