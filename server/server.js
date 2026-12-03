@@ -5,6 +5,7 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import libraryRoutes from "./routes/libraryRoutes.js";
 
 const app = express();
 
@@ -32,6 +33,9 @@ app.use("/api/users", userRoutes);
 
 // Admin routes
 app.use("/api/admin", adminRoutes);
+
+// Library routes
+app.use("/api/libraries", libraryRoutes);
 
 // Health check route
 app.get("/api/health", (req, res) => {
