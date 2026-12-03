@@ -6,18 +6,13 @@ import { mockUsers } from "./mockUsers";
 // Simulates network delay so Loading / Error states can be tested.
 const delay = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * LIB-01 / SHR-01
- * Returns every library the user owns or has joined.
- * Each item gets an `isOwner` flag so pages don't repeat the ownership rule.
- */
+// LIB-01 / SHR-01
+// Retrieve the authenticated user's owned and joined libraries
 export async function getLibrariesForUser(userId) {
-  await delay();
-  return mockLibraries
-    .filter((lib) => lib.ownerId === userId || lib.memberIds.includes(userId))
-    .map((lib) => ({ ...lib, isOwner: lib.ownerId === userId }));
-}
+  const data = await libraryRequest();
 
+  return data.libraries;
+}
 /**
  * LIB-02
  * Finds a library by its joining code (case-insensitive).
@@ -35,41 +30,34 @@ export async function getLibraryByCode(code, userId) {
   };
 }
 
-/**
- * LIB-02
- * Adds the user to a library. Throws if it doesn't exist or is closed.
- * Mock only: the change lives in memory and resets on page refresh.
- */
-export async function joinLibrary(libraryId, userId) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === libraryId);
-  if (!lib || !lib.acceptingMembers) throw new Error("Library unavailable");
-  if (!lib.memberIds.includes(userId)) lib.memberIds.push(userId);
+// LIB-02
+// Join a library using its joining code
+export async function joinLibrary(joinCode) {
+  const data = await libraryRequest("/join", {
+    method: "POST",
+    body: JSON.stringify({
+      joinCode,
+    }),
+  });
+
+  return data;
 }
-/**
- * LIB-03
- * Creates a library owned by `ownerId` and generates its joining code.
- * Mock only: the new library lives in memory and resets on page refresh.
- */
+// LIB-03
+// Create a persistent library in MongoDB
+export async function createLibrary(
+  ownerId,
+  { name, courseCode, description }
+) {
+  const data = await libraryRequest("", {
+    method: "POST",
+    body: JSON.stringify({
+      name,
+      courseCode,
+      description,
+    }),
+  });
 
-export async function createLibrary(ownerId, { name, courseCode, description }) {
-  await delay();
-
-  const cleanCourse = courseCode.trim().toUpperCase();
-
-  const library = {
-    id: Math.max(0, ...mockLibraries.map((l) => l.id)) + 1,
-    name: name.trim(),
-    courseCode: cleanCourse,
-    description: description.trim(),
-    ownerId,
-    memberIds: [],
-    joinCode: makeJoinCode(cleanCourse),
-    acceptingMembers: true,
-  };
-
-  mockLibraries.push(library);
-  return { ...library, isOwner: true };
+  return data.library;
 }
 
 // Removes every item matching `test` from an array, in place.
@@ -87,18 +75,23 @@ const makeJoinCode = (courseCode) => {
   return code;
 };
 
-/**
- * LIB-04
- * Returns one library with `isOwner`, or null if it doesn't exist
- * or the user is neither the owner nor a member.
- */
+// LIB-04
+// Retrieve a specific accessible library
 export async function getLibrary(id, userId) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === Number(id));
-  if (!lib) return null;
-  const isOwner = lib.ownerId === userId;
-  if (!isOwner && !lib.memberIds.includes(userId)) return null;
-  return { ...lib, isOwner };
+  try {
+    const data = await libraryRequest(
+      `/${encodeURIComponent(id)}`
+    );
+
+    return data.library;
+
+  } catch (error) {
+    if (error.status === 404) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 export async function getMaterials(libraryId) {
@@ -157,12 +150,14 @@ export async function deleteFlashcardSet(id) {
   removeWhere(mockFlashcardSets, (set) => String(set.id) === String(id));
 }
 
-/** Educator view: the members of a library. Names are placeholders for now. */
+// LIB-04
+// Retrieve actual library members (owner only)
 export async function getMembers(libraryId) {
-  await delay(200);
-  const lib = mockLibraries.find((l) => l.id === libraryId);
-  if (!lib) return [];
-  return lib.memberIds.map((memberId) => ({ id: memberId, name: `Student ${memberId}` }));
+  const data = await libraryRequest(
+    `/${encodeURIComponent(libraryId)}/members`
+  );
+
+  return data.members;
 }
 
 export async function renameMaterial(materialId, name) {
@@ -186,41 +181,54 @@ export async function deleteMaterial(materialId) {
   removeWhere(mockMaterials, (m) => m.id === materialId);
 }
 
-/** Edits name / course code / description. Throws "DUPLICATE_NAME" if the user already has that name. */
-export async function updateLibrary(id, userId, { name, courseCode, description }) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === id);
-  if (!lib) throw new Error("NOT_FOUND");
-  const clean = name.trim();
-  const duplicate = mockLibraries.some(
-    (l) =>
-      l.id !== id &&
-      (l.ownerId === userId || l.memberIds.includes(userId)) &&
-      l.name.trim().toLowerCase() === clean.toLowerCase()
-  );
-  if (duplicate) throw new Error("DUPLICATE_NAME");
-  lib.name = clean;
-  lib.courseCode = courseCode.trim().toUpperCase();
-  lib.description = description.trim();
-  return { name: lib.name, courseCode: lib.courseCode, description: lib.description };
+// LIB-04
+// Update library information (owner only)
+export async function updateLibrary(id, userId, updates) {
+  try {
+    const data = await libraryRequest(
+      `/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(updates),
+      }
+    );
+
+    return data.library;
+
+  } catch (error) {
+    if (
+      error.status === 409 &&
+      error.message ===
+        "You already have a library with this name."
+    ) {
+      const duplicateError = new Error("DUPLICATE_NAME");
+      duplicateError.status = 409;
+      throw duplicateError;
+    }
+
+    throw error;
+  }
 }
 
-/** Deletes the library and everything inside it. */
+// Library deletion will be enabled after dependent
+// content models and deletion rules are finalized.
 export async function deleteLibrary(id) {
-  await delay();
-  removeWhere(mockLibraries, (l) => l.id === id);
-  removeWhere(mockMaterials, (m) => m.libraryId === id);
-  removeWhere(mockQuizzes, (q) => q.libraryId === id);
-  removeWhere(mockFlashcardSets, (f) => f.libraryId === id);
+  throw new Error(
+    "Library deletion is not available yet."
+  );
 }
 
-/** Replaces the joining code. The old code stops working. Returns the new code. */
+// LIB-04
+// Regenerate the library's joining code
 export async function regenerateJoinCode(id) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === id);
-  if (!lib) throw new Error("NOT_FOUND");
-  lib.joinCode = makeJoinCode(lib.courseCode);
-  return lib.joinCode;
+  const data = await libraryRequest(
+    `/${encodeURIComponent(id)}/regenerate-code`,
+    {
+      method: "POST",
+    }
+  );
+
+  return data.library.joinCode;
 }
 /**  
  * LIB-05
@@ -261,6 +269,49 @@ export function uploadMaterial(libraryId, { name, file }, onProgress = () => {})
 
 const getAccessToken = () => {
   return localStorage.getItem("accessToken");
+};
+
+// Library API configuration
+const LIBRARY_API_URL =
+  `${(import.meta.env.VITE_API_URL || "http://localhost:5001/api").replace(/\/+$/, "")}/libraries`;
+
+// Send authenticated requests to the library backend
+const libraryRequest = async (url = "", options = {}) => {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    const error = new Error("Please log in again.");
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(`${LIBRARY_API_URL}${url}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      response.status === 401
+        ? "Your session has expired. Please log in again."
+        : data?.message || "Unable to complete this action.";
+
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  if (!data || data.success !== true) {
+    throw new Error("Invalid response from the server.");
+  }
+
+  return data;
 };
 
 const adminRequest = async (url, options = {}) => {

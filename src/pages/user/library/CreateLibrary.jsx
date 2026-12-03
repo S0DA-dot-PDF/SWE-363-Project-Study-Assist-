@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { getLibrariesForUser, createLibrary } from "../../data";
+import { createLibrary } from "../../data";
 
 // Placeholder routes: keep in sync with MyLibraries.jsx.
 const ROUTES = {
@@ -11,7 +11,7 @@ const ROUTES = {
 // userId is a prop for now; later it can come from the auth context.
 export default function CreateLibrary() {
   const currentUser = JSON.parse(localStorage.getItem("currentUser"));
-  const userId = currentUser?.id ?? 1;
+  const userId = currentUser?.id;
   const [form, setForm] = useState({ name: "", courseCode: "", description: "" });
   const [errors, setErrors] = useState({}); // { name, courseCode }
   const [formError, setFormError] = useState(""); // unexpected failures
@@ -27,41 +27,70 @@ export default function CreateLibrary() {
     setFormError("");
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const name = form.name.trim();
-    const courseCode = form.courseCode.trim();
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    // Validation 1: required fields (description is optional)
-    const newErrors = {};
-    if (!name) newErrors.name = "Library name is required.";
-    if (!courseCode) newErrors.courseCode = "Course code is required.";
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
+  const name = form.name.trim();
+  const courseCode = form.courseCode.trim().toUpperCase();
+  const description = form.description.trim();
 
-    setBusy(true);
-    setFormError("");
-    try {
-      // Validation 2: name unique among the user's libraries
-      const mine = await getLibrariesForUser(userId);
-      const duplicate = mine.some(
-        (lib) => lib.name.trim().toLowerCase() === name.toLowerCase()
+  const newErrors = {};
+
+  // Validate library name
+  if (!name) {
+    newErrors.name = "Library name is required.";
+  } else if (name.split(/\s+/).length > 20) {
+    newErrors.name = "Library name cannot exceed 20 words.";
+  }
+
+  // Validate course code
+  if (!courseCode) {
+    newErrors.courseCode = "Course code is required.";
+  } else if (courseCode.length > 10) {
+    newErrors.courseCode = "Course code cannot exceed 10 characters.";
+  }
+
+  // Validate description
+  if (
+    description &&
+    description.split(/\s+/).length > 300
+  ) {
+    newErrors.description =
+      "Description cannot exceed 300 words.";
+  }
+
+  setErrors(newErrors);
+  setFormError("");
+
+  if (Object.keys(newErrors).length > 0) {
+    return;
+  }
+
+  setBusy(true);
+
+  try {
+    const library = await createLibrary(userId, {
+      name,
+      courseCode,
+      description,
+    });
+
+    setCreated(library);
+
+  } catch (error) {
+    if (error.status === 409) {
+      setErrors({
+        name: "You already have a library with this name.",
+      });
+    } else {
+      setFormError(
+        error.message || "Something went wrong. Please try again."
       );
-      if (duplicate) {
-        setErrors({ name: "You already have a library with this name." });
-        return;
-      }
-
-      const library = await createLibrary(userId, { ...form });
-      setCreated(library);
-    } catch {
-      setFormError("Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
     }
-  };
+  } finally {
+    setBusy(false);
+  }
+};
       
 
       const handleCopy = async () => {
@@ -161,7 +190,17 @@ export default function CreateLibrary() {
             value={form.description}
             onChange={handleChange}
             placeholder="What is this library for?"
+            aria-invalid={Boolean(errors.description)}
+            aria-describedby="lib-description-error"
           />
+
+          <div id="lib-description-error" aria-live="polite">
+            {errors.description && (
+              <p className="error-message">
+                {errors.description}
+              </p>
+            )}
+          </div>
 
           {formError && (
             <p className="error-message" role="alert">

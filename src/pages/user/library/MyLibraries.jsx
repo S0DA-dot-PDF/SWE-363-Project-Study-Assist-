@@ -18,7 +18,7 @@ const FILTERS = [
 // userId is a prop for now; later it can come from getCurrentUser() / auth context.
 export default function MyLibraries() {
   const currentUser = JSON.parse(localStorage.getItem("currentUser"));
-  const userId = currentUser?.id ?? 1;
+  const userId = currentUser?.id;
   const isEducator = currentUser?.role === "educator";
   const [libraries, setLibraries] = useState([]);
   const [status, setStatus] = useState("loading"); // loading | error | ready
@@ -30,7 +30,8 @@ export default function MyLibraries() {
     try {
       setLibraries(await getLibrariesForUser(userId));
       setStatus("ready");
-    } catch {
+    } catch (error) {
+      console.error("Failed to load libraries:", error.message);
       setStatus("error");
     }
   };
