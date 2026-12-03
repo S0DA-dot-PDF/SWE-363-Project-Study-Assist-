@@ -460,3 +460,305 @@ export const updateLibrary = async (req, res) => {
     });
   }
 };
+
+// ========================================
+// POST /api/libraries/join
+// Join a library using its joining code
+// ========================================
+export const joinLibrary = async (req, res) => {
+  try {
+    const { joinCode } = req.body || {};
+    const userId = req.user._id;
+
+    // Validate the joining code
+    if (typeof joinCode !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Joining code is required.",
+      });
+    }
+
+    const cleanCode = joinCode.trim().toUpperCase();
+
+    if (!/^[A-Z0-9]{8}$/.test(cleanCode)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid joining code format.",
+      });
+    }
+
+    // Atomically add a new member
+    const library = await Library.findOneAndUpdate(
+      {
+        joinCode: cleanCode,
+        acceptingMembers: true,
+        ownerId: { $ne: userId },
+        memberIds: { $ne: userId },
+      },
+      {
+        $addToSet: { memberIds: userId },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (library) {
+      return res.status(200).json({
+        success: true,
+        message: "Library joined successfully.",
+        alreadyMember: false,
+        library: formatLibrary(library, userId),
+      });
+    }
+
+    // Determine why the membership was not added
+    const existingLibrary = await Library.findOne({
+      joinCode: cleanCode,
+    });
+
+    if (!existingLibrary) {
+      return res.status(404).json({
+        success: false,
+        message: "That code isn't valid. Check it and try again.",
+      });
+    }
+
+    // Owners and existing members already have access
+    const isOwner =
+      String(existingLibrary.ownerId) === String(userId);
+
+    const isMember = existingLibrary.memberIds.some(
+      (memberId) => String(memberId) === String(userId)
+    );
+
+    if (isOwner || isMember) {
+      return res.status(200).json({
+        success: true,
+        message: "You already have access to this library.",
+        alreadyMember: true,
+        library: formatLibrary(existingLibrary, userId),
+      });
+    }
+
+    // Reject new members when the library is closed
+    if (!existingLibrary.acceptingMembers) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "This library isn't accepting new members right now.",
+      });
+    }
+
+    // Handle concurrent changes to the library
+    return res.status(409).json({
+      success: false,
+      message: "Library availability changed. Please try again.",
+    });
+
+  } catch (error) {
+    console.error("Join library error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to join library.",
+    });
+  }
+};
+
+// ========================================
+// POST /api/libraries/:id/regenerate-code
+// Regenerate a library joining code
+// ========================================
+export const regenerateLibraryJoinCode = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id;
+
+    // Validate the library ID
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid library ID.",
+      });
+    }
+
+    // Check library access
+    const existingLibrary = await Library.findOne({
+      _id: id,
+      $or: [
+        { ownerId: userId },
+        { memberIds: userId },
+      ],
+    });
+
+    if (!existingLibrary) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "This library doesn't exist, or you don't have access to it.",
+      });
+    }
+
+    // Only the owner can regenerate the joining code
+    if (
+      String(existingLibrary.ownerId) !== String(userId)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Only the library owner can regenerate the joining code.",
+      });
+    }
+
+    const currentCode = existingLibrary.joinCode;
+
+    // Generate a different and globally unique code
+    for (
+      let attempt = 0;
+      attempt < MAX_CODE_ATTEMPTS;
+      attempt++
+    ) {
+      const newCode = generateJoinCode();
+
+      // The new code must differ from the current code
+      if (newCode === currentCode) {
+        continue;
+      }
+
+      try {
+        const library = await Library.findOneAndUpdate(
+          {
+            _id: id,
+            ownerId: userId,
+            joinCode: currentCode,
+          },
+          {
+            $set: { joinCode: newCode },
+          },
+          {
+            new: true,
+            runValidators: true,
+          }
+        );
+
+        // Another request may have changed the code
+        if (!library) {
+          return res.status(409).json({
+            success: false,
+            message:
+              "Library information changed. Please refresh and try again.",
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          message: "Joining code regenerated successfully.",
+          library: formatLibrary(library, userId),
+        });
+
+      } catch (error) {
+
+        // Retry if the generated code already exists
+        if (
+          error.code === 11000 &&
+          error.keyPattern?.joinCode
+        ) {
+          continue;
+        }
+
+        throw error;
+      }
+    }
+
+    return res.status(503).json({
+      success: false,
+      message:
+        "Unable to generate a joining code. Please try again.",
+    });
+
+  } catch (error) {
+    console.error(
+      "Regenerate joining code error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to regenerate joining code.",
+    });
+  }
+};
+
+// ========================================
+// GET /api/libraries/:id/members
+// Retrieve library members (owner only)
+// ========================================
+export const getLibraryMembers = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id;
+
+    // Validate the library ID
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid library ID.",
+      });
+    }
+
+    // Check library access
+    const library = await Library.findOne({
+      _id: id,
+      $or: [
+        { ownerId: userId },
+        { memberIds: userId },
+      ],
+    });
+
+    if (!library) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "This library doesn't exist, or you don't have access to it.",
+      });
+    }
+
+    // Only the owner can view the member list
+    if (String(library.ownerId) !== String(userId)) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Only the library owner can view library members.",
+      });
+    }
+
+    // Retrieve actual user names from MongoDB
+    await library.populate("memberIds", "fullName");
+
+    // Return only the information required by the frontend
+    const members = library.memberIds
+      .filter((member) => member != null)
+      .map((member) => ({
+        id: member._id,
+        name: member.fullName,
+      }));
+
+    return res.status(200).json({
+      success: true,
+      members,
+    });
+
+  } catch (error) {
+    console.error(
+      "Get library members error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve library members.",
+    });
+  }
+};

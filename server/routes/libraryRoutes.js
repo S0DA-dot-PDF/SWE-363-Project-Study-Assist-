@@ -5,6 +5,9 @@ import {
   getLibraries,
   getLibraryById,
   updateLibrary,
+  joinLibrary,
+  regenerateLibraryJoinCode,
+  getLibraryMembers,
 } from "../controllers/libraryController.js";
 
 import {
@@ -45,4 +48,29 @@ router.patch(
   authorizeRoles("student", "educator"),
   updateLibrary
 );
+
+// Join a library (students only)
+router.post(
+  "/join",
+  protect,
+  authorizeRoles("student"),
+  joinLibrary
+);
+
+// Regenerate joining code (owner only)
+router.post(
+  "/:id/regenerate-code",
+  protect,
+  authorizeRoles("student", "educator"),
+  regenerateLibraryJoinCode
+);
+
+// Get library members (owner only)
+router.get(
+  "/:id/members",
+  protect,
+  authorizeRoles("student", "educator"),
+  getLibraryMembers
+);
+
 export default router;
