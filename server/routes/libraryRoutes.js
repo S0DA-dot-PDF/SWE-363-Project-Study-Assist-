@@ -15,6 +15,17 @@ import {
   authorizeRoles,
 } from "../middleware/authMiddleware.js";
 
+import {
+  uploadMaterial,
+  getMaterials,
+  requireLibraryOwner,
+} from "../controllers/materialController.js";
+
+import {
+  uploadMaterialMiddleware,
+  validateMaterialFile,
+} from "../middleware/uploadMiddleware.js";
+
 const router = express.Router();
 
 // Create a new library
@@ -71,6 +82,25 @@ router.get(
   protect,
   authorizeRoles("student", "educator"),
   getLibraryMembers
+);
+
+// Upload material to a library (owner only)
+router.post(
+  "/:id/materials",
+  protect,
+  authorizeRoles("student", "educator"),
+  requireLibraryOwner,
+  uploadMaterialMiddleware,
+  validateMaterialFile,
+  uploadMaterial
+);
+
+// Retrieve library materials (owner or member)
+router.get(
+  "/:id/materials",
+  protect,
+  authorizeRoles("student", "educator"),
+  getMaterials
 );
 
 export default router;

@@ -10,6 +10,7 @@ import ticketRoutes from "./routes/ticketRoutes.js";
 import liveMatchRoutes from "./routes/liveMatchRoutes.js";
 import advertisementRoutes from "./routes/advertisementRoutes.js";
 import dashboardAdvertisementRoutes from "./routes/dashboardAdvertisementRoutes.js";
+import materialRoutes from "./routes/materialRoutes.js";
 
 const app = express();
 
@@ -43,6 +44,9 @@ app.use("/api/admin", adminRoutes);
 
 // Library routes
 app.use("/api/libraries", libraryRoutes);
+
+// Material routes
+app.use("/api/materials", materialRoutes);
 
 // Health check route
 app.get("/api/health", (req, res) => {
