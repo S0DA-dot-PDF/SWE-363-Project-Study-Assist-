@@ -1,0 +1,17 @@
+{
+  "name": "study-assist-ai-logic",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Study Assist AI module: MCQ and flashcard generation, judge, tutor chat",
+  "main": "services/ai/index.js",
+  "scripts": {
+    "sample": "node tests/ai-samples/runSamples.js",
+    "sample:flashcards": "node tests/ai-samples/runSamples.js flashcards ar",
+    "sample:tutor": "node tests/ai-samples/runSamples.js tutor"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "dotenv": "^18.0.10",
+    "mongoose": "^9.13.1"
+  }
+}

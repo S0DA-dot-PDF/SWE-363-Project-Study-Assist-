@@ -1,0 +1,11 @@
+Photosynthesis
+
+Photosynthesis is the process by which plants, algae and some bacteria convert light energy into chemical energy. The chemical energy is stored in glucose, a sugar that the organism later uses for growth and respiration. The overall reaction uses carbon dioxide and water, and releases oxygen as a by-product.
+
+Photosynthesis takes place in the chloroplasts. Chlorophyll in the chloroplasts absorbs mostly red and blue light and reflects green light, which is why most leaves appear green.
+
+The process has two main stages. In the light-dependent reactions, which happen in the thylakoid membranes, light energy splits water molecules. This releases oxygen and produces two energy carriers, ATP and NADPH. In the Calvin cycle, which happens in the stroma, the plant uses ATP and NADPH to fix carbon dioxide into glucose. The Calvin cycle does not need light directly, but it stops when the light-dependent reactions stop because it runs out of ATP and NADPH.
+
+Several factors limit the rate of photosynthesis. When light intensity is low, light is the limiting factor and increasing it raises the rate. When carbon dioxide concentration is low, adding carbon dioxide increases the rate until another factor becomes limiting. Temperature affects the enzymes of the Calvin cycle: the rate rises with temperature up to an optimum, then falls as the enzymes are damaged.
+
+Photosynthesis and cellular respiration are linked. Photosynthesis stores energy in glucose and releases oxygen, while respiration breaks glucose down to release energy and uses oxygen.
