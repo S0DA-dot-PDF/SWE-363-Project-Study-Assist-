@@ -1,4 +1,7 @@
 import User from "../models/User.js";
+import { randomUUID } from "node:crypto";
+import { createNotification } from "../services/notificationService.js";
+import { sendAccountStatusEmail } from "../services/emailService.js";
 
 // Get all users with optional search and filters
 export const getUsers = async (req, res) => {
@@ -201,7 +204,7 @@ export const changeUserRole = async (req, res) => {
         });
       }
     }
-
+    const previousRole = user.role;
     user.role = role;
 
     if (role === "educator") {
@@ -211,7 +214,18 @@ export const changeUserRole = async (req, res) => {
     }
 
     await user.save();
-
+    if (previousRole !== user.role) {
+      try {
+        await createNotification({
+          recipient: user._id,
+          type: "role-changed",
+          message: `Your Study Assist role changed from ${previousRole} to ${user.role}.`,
+          eventKey: `role-changed:${randomUUID()}`,
+        });
+      } catch (error) {
+        console.error("Role saved, but notification could not be created:", error.message);
+      }
+    }
     return res.status(200).json({
       success: true,
       message: "User role updated successfully.",
@@ -268,13 +282,21 @@ export const suspendUser = async (req, res) => {
         });
       }
     }
-
+    const previousStatus = user.accountStatus;
     user.accountStatus = "suspended";
 
     // Revoke the current refresh session
     user.refreshToken = null;
 
     await user.save();
+
+    if (previousStatus !== user.accountStatus) {
+      try {
+        await sendAccountStatusEmail(user.email, user.accountStatus);
+      } catch (error) {
+        console.error("Account status saved, but email could not be sent:", error.message);
+      }
+    }
 
     return res.status(200).json({
       success: true,
@@ -302,9 +324,18 @@ export const reactivateUser = async (req, res) => {
       });
     }
 
+    const previousStatus = user.accountStatus;
     user.accountStatus = "active";
 
     await user.save();
+
+    if (previousStatus !== user.accountStatus) {
+      try {
+        await sendAccountStatusEmail(user.email, user.accountStatus);
+      } catch (error) {
+        console.error("Account status saved, but email could not be sent:", error.message);
+      }
+    }
 
     return res.status(200).json({
       success: true,

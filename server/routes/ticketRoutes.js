@@ -2,6 +2,7 @@ import express from "express";
 import SupportTicket from "../models/SupportTicket.js";
 import validateSupportTicket from "../utils/validateSupportTicket.js";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
+import { createNotification } from "../services/notificationService.js";
 
 const router = express.Router();
 const developerTickets = () => SupportTicket.db.collection("developer_tickets");
@@ -82,6 +83,17 @@ router.delete("/:id", protect, authorizeRoles("admin"), async (req, res) => {
     if (!ticket) {
       return res.status(404).json({ message: "Ticket not found." });
     }
+    try {
+          await createNotification({
+            recipient: ticket.submittedBy,
+            type: "ticket-removed",
+            message: "Your support ticket was removed from the support queue.",
+            eventKey: `ticket-removed:${ticket._id}`,
+          });
+        } catch (error) {
+          console.error("Ticket deleted, but notification could not be saved:", error.message);
+        }
+
     return res.json({ success: true });
   } catch (error) {
     return res.status(500).json({ message: "Unable to delete the ticket." });
@@ -114,6 +126,12 @@ router.post("/:id/send-to-developer", protect, authorizeRoles("admin"), async (r
       },
       { upsert: true }
     );
+    await createNotification({
+      recipient: ticket.submittedBy,
+      type: "ticket-forwarded",
+      message: "Your support ticket was forwarded for review.",
+      eventKey: `ticket-forwarded:${ticket._id}`,
+    });
 
     return res.json({ success: true });
   } catch (error) {

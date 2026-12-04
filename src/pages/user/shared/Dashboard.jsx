@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from "react";
 import { getLibrariesForUser } from "../../data";
 import { mockFlashcardCards, mockFlashcardSets } from "../../data/mockContent";
+import NotificationBell from "./NotificationBell.jsx";
 
 function Dashboard({ activeAdvertisement }) {
   //Retrieve the currently logged-in user's information from localStorage
@@ -125,11 +126,13 @@ const displayedAd = publishedAd ?? activeAdvertisement;
 
           <h1>{currentUser.name}</h1>
         </div>
-
-        <Link to="/profile" className="profile-link">
-          <User size={18} />
-          View Profile
-        </Link>
+        <div className="d-flex align-items-center gap-2">
+             <NotificationBell />
+           <Link to="/profile" className="profile-link">
+             <User size={18} />
+                View Profile
+           </Link>
+        </div>
       </section>
     {displayedAd?.url && displayedAd?.type && (
       <div className="dashboard-ad">

@@ -40,3 +40,25 @@ export const sendPasswordResetEmail = async (email, resetUrl) => {
     `,
   });
 };
+
+export async function sendAccountStatusEmail(email, status) {
+  const messages = {
+    suspended: {
+      subject: "Your Study Assist account was suspended",
+      text: "We are sorry to inform you that your Study Assist account has been suspended. For more information send us your questions at this email address.",
+    },
+    active: {
+      subject: "Your Study Assist account was reactivated",
+      text: "Congratulations, your Study Assist account has been activated. You can now sign in again.",
+    },
+  };
+
+  const message = messages[status];
+  if (!message) throw new Error("Unsupported account status.");
+
+  await transporter.sendMail({
+    from: `"Study Assist" <${process.env.EMAIL_USER}>`,
+    to: email,
+    ...message,
+  });
+}
