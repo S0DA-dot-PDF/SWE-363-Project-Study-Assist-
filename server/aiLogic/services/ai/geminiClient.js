@@ -77,26 +77,20 @@ async function callGemini({ label, modelKey, system, prompt, schema, thinkingLev
   const model = aiConfig.models[modelKey];
   if (!model) throw new Error(`Unknown model setting: ${modelKey}`);
 
-  const config = {
-    systemInstruction: system,
-    responseMimeType: 'application/json',
-    responseJsonSchema: schema,
-  };
+  const config = { systemInstruction: system };
+  if (schema) {
+    config.responseMimeType = 'application/json';
+    config.responseJsonSchema = schema;
+  }
   if (thinkingLevel) config.thinkingConfig = { thinkingLevel };
 
-  let response;
-  try {
-    response = await getClient().models.generateContent({ model, contents: prompt, config });
-  } catch (err) {
-    if (err instanceof AiServiceError) throw err;
-    if (err instanceof ApiError && err.status === 429) {
-      throw new AiServiceError('AI usage limit reached. Please try again later.', 429, 'AI_RATE_LIMITED');
-    }
-    console.error(`[AI] ${label} failed:`, err.message);
-    throw new AiServiceError('The AI service is unavailable. Please try again.', 502, 'AI_UNAVAILABLE');
-  }
+  const { response, model: used } = await generateWithFallback(label, model, prompt, config);
+  logUsage(label, used, response.usageMetadata);
 
-  logUsage(label, model, response.usageMetadata);
+  if (!schema) {
+    if (typeof response.text !== 'string') throw badOutput();
+    return response.text;
+  }
 
   try {
     return JSON.parse(response.text);
