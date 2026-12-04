@@ -3043,3 +3043,17 @@ body {
   accent-color: #2563eb;
   cursor: pointer;
 }
+.ad-history-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media (hover: hover) {
+  .ad-history-remove { opacity: 0; }
+
+  .ad-history-row:hover .ad-history-remove,
+  .ad-history-row:focus-within .ad-history-remove {
+    opacity: 1;
+  }
+}
