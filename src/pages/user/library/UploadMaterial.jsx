@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getLibrary, uploadMaterial } from "../../data";
 
-// Placeholder routes: update when App.jsx routing is finalised.
+// Library navigation routes
 const ROUTES = {
   myLibraries: "/libraries",
   details: (id) => `/libraries/${id}`, // LIB-04
 };
 
 // FR-13 rules. Validation uses the file extension because the browser's MIME type is unreliable.
-const ALLOWED_EXTENSIONS = ["pdf", "docx", "pptx", "txt"];
+const ALLOWED_EXTENSIONS = ["pdf", "docx"];
 const MAX_SIZE_MB = 5;
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
 const SUCCESS_DELAY_MS = 1200; // how long the success message stays before going back to LIB-04
@@ -24,19 +24,32 @@ const formatSize = (bytes) =>
 
 // Returns an error message, or "" when the file is fine.
 function validateFile(file) {
-  if (!file) return "Choose a file to upload.";
-  if (!ALLOWED_EXTENSIONS.includes(getExtension(file.name))) {
-    return "Unsupported format. Upload a PDF, DOCX, PPTX or TXT file.";
+  if (!file) {
+    return "Choose a file to upload.";
   }
+
+  if (
+    !ALLOWED_EXTENSIONS.includes(
+      getExtension(file.name)
+    )
+  ) {
+    return "Unsupported format. Upload a PDF or DOCX file.";
+  }
+
+  if (file.size === 0) {
+    return "The selected file is empty.";
+  }
+
   if (file.size > MAX_SIZE_BYTES) {
     return `File is too large. The maximum size is ${MAX_SIZE_MB} MB.`;
   }
+
   return "";
 }
 
 export default function UploadMaterial() {
   const currentUser = JSON.parse(localStorage.getItem("currentUser"));
-  const userId = currentUser?.id ?? 1;
+  const userId = currentUser?.id;
   const { id } = useParams();
   const navigate = useNavigate();
   const redirectTimer = useRef(null);
@@ -54,6 +67,7 @@ export default function UploadMaterial() {
   // Upload state: idle | uploading | failed | success
   const [phase, setPhase] = useState("idle");
   const [progress, setProgress] = useState(0);
+  const [uploadError, setUploadError] = useState("");
 
   const load = useCallback(async () => {
     setStatus("loading");
@@ -127,7 +141,7 @@ export default function UploadMaterial() {
 
   const handleFileChange = (e) => {
     const chosen = e.target.files[0] ?? null;
-    setPhase("idle"); // clears an earlier "upload failed" message
+    setUploadError(""); // clears an earlier "upload failed" message
     if (!chosen) {
       setFile(null);
       setErrors((prev) => ({ ...prev, file: "" }));
@@ -152,19 +166,54 @@ export default function UploadMaterial() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    const cleanTitle = title.trim();
+
     const fileError = validateFile(file);
-    const titleError = title.trim() ? "" : "Enter a title for this material.";
-    setErrors({ file: fileError, title: titleError });
+
+    let titleError = "";
+
+    if (!cleanTitle) {
+      titleError = "Enter a title for this material.";
+    } else if (cleanTitle.split(/\s+/).length > 20) {
+      titleError = "Material name cannot exceed 20 words.";
+    }
+
+    setErrors({
+      file: fileError,
+      title: titleError,
+    });
+
+    setUploadError("");
+
     if (fileError || titleError) return;
 
     setPhase("uploading");
     setProgress(0);
+
     try {
-      await uploadMaterial(library.id, { name: title.trim(), file }, setProgress);
+      await uploadMaterial(
+        library.id,
+        {
+          name: cleanTitle,
+          file,
+        },
+        setProgress
+      );
+
       setPhase("success");
-      redirectTimer.current = setTimeout(() => navigate(ROUTES.details(library.id)), SUCCESS_DELAY_MS);
-    } catch {
-      setPhase("failed"); // form is kept, so "Try again" just re-submits
+
+      redirectTimer.current = setTimeout(
+        () => navigate(ROUTES.details(library.id)),
+        SUCCESS_DELAY_MS
+      );
+
+    } catch (error) {
+      setUploadError(
+        error.message ||
+          "Upload failed. Please try again."
+      );
+
+      setPhase("failed");
     }
   };
 
@@ -173,7 +222,7 @@ export default function UploadMaterial() {
       <div className="create-card">
         <h1>Upload material</h1>
         <p>
-          Add a file to <strong>{library.name}</strong>. Accepted formats: PDF, DOCX, PPTX, TXT (max {MAX_SIZE_MB} MB).
+          Add a file to <strong>{library.name}</strong>. Accepted formats: PDF, DOCX (max {MAX_SIZE_MB} MB).
         </p>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -181,7 +230,7 @@ export default function UploadMaterial() {
           <input
             id="material-file"
             type="file"
-            accept=".pdf,.docx,.pptx,.txt"
+            accept=".pdf,.docx"
             onChange={handleFileChange}
             disabled={locked}
             aria-invalid={Boolean(errors.file)}
@@ -227,14 +276,18 @@ export default function UploadMaterial() {
               >
                 <div className="up-progress-bar" style={{ width: `${progress}%` }} />
               </div>
-              <span>Uploading… {progress}%</span>
+              <span>
+                {progress === 100
+                  ? "Processing file…"
+                  : `Uploading… ${progress}%`}
+              </span>
             </div>
           )}
 
           {/* Error: upload failed */}
           {phase === "failed" && (
             <p className="error-message" role="alert">
-              Upload failed. Check your connection and try again.
+              {uploadError || "Upload failed. Please try again."}
             </p>
           )}
 

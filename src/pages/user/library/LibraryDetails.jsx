@@ -9,6 +9,7 @@ import {
   renameMaterial,
   replaceMaterial,
   deleteMaterial,
+  downloadMaterial,
   updateLibrary,
   deleteLibrary,
   regenerateJoinCode,
@@ -90,7 +91,7 @@ function ConfirmDialog({ title, message, confirmLabel, busy, onConfirm, onCancel
 
 export default function LibraryDetails() {
   const currentUser = JSON.parse(localStorage.getItem("currentUser"));
-  const userId = currentUser?.id ?? 1;
+  const userId = currentUser?.id;
   const { id } = useParams();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
@@ -120,12 +121,15 @@ export default function LibraryDetails() {
         setStatus("notfound");
         return;
       }
-      const [mats, qs, fcs, mems] = await Promise.all([
-        getMaterials(lib.id),
-        getQuizzes(lib.id),
-        getFlashcardSets(lib.id),
-        lib.isOwner ? getMembers(lib.id) : Promise.resolve([]),
-      ]);
+      // Load real library members.
+      // Content integration will be completed separately.
+      const mems = lib.isOwner
+        ? await getMembers(lib.id)
+        : [];
+
+      const mats = await getMaterials(lib.id);
+      const qs = [];
+      const fcs = [];
       setLibrary(lib);
       setMaterials(mats);
       setQuizzes(qs);
@@ -178,12 +182,13 @@ export default function LibraryDetails() {
   }
 
   // ---------- Ready ----------
-  // Assumption: the owner is the educator. Change this one line if roles work differently.
+  // Ownership and user role are separate permissions
   const isOwner = library.isOwner;
-  const isEducator = isOwner;
+  const isEducator = currentUser?.role === "educator";
 
-  const shareLink = `${window.location.origin}${ROUTES.join}?code=${encodeURIComponent(library.joinCode)}`;
-
+  const shareLink = isOwner
+    ? `${window.location.origin}${ROUTES.join}?code=${encodeURIComponent(library.joinCode)}`
+    : "";
   const refreshMaterials = async () => setMaterials(await getMaterials(library.id));
 
   const handleCopy = async (text, kind) => {
@@ -199,18 +204,38 @@ export default function LibraryDetails() {
   // --- Rename material ---
   const handleRenameSubmit = async (e) => {
     e.preventDefault();
+
     const value = renaming.value.trim();
+
     if (!value) {
       setActionError("Material name can't be empty.");
       return;
     }
+
+    if (value.split(/\s+/).length > 20) {
+      setActionError(
+        "Material name cannot exceed 20 words."
+      );
+      return;
+    }
+
     setActionError("");
+    setBusy(true);
+
     try {
       await renameMaterial(renaming.id, value);
-      await refreshMaterials();
+
       setRenaming(null);
-    } catch {
-      setActionError("Couldn't rename the material. Please try again.");
+
+      await refreshMaterials();
+
+    } catch (error) {
+      setActionError(
+        error.message ||
+          "Couldn't rename the material. Please try again."
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -222,16 +247,74 @@ export default function LibraryDetails() {
 
   const handleFileChosen = async (e) => {
     const file = e.target.files[0];
-    e.target.value = ""; // lets the same file be picked again later
-    if (!file || replaceTargetId.current === null) return;
+
+    e.target.value = "";
+
+    const materialId = replaceTargetId.current;
+
+    replaceTargetId.current = null;
+
+    if (!file || materialId === null) return;
+
     setActionError("");
+
+    const extension = file.name
+      .split(".")
+      .pop()
+      .toLowerCase();
+
+    if (!["pdf", "docx"].includes(extension)) {
+      setActionError(
+        "Only PDF and DOCX files are allowed."
+      );
+      return;
+    }
+
+    if (file.size === 0) {
+      setActionError("The selected file is empty.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setActionError(
+        "File cannot exceed 5 MB."
+      );
+      return;
+    }
+
+    setBusy(true);
+
     try {
-      await replaceMaterial(replaceTargetId.current, file.name);
+      await replaceMaterial(materialId, file);
+
       await refreshMaterials();
-    } catch {
-      setActionError("Couldn't replace the file. Please try again.");
+
+    } catch (error) {
+      setActionError(
+        error.message ||
+          "Couldn't replace the file. Please try again."
+      );
+    } finally {
+      setBusy(false);
     }
   };
+
+  const handleDownload = async (material) => {
+  setActionError("");
+
+  try {
+    await downloadMaterial(
+      material.id,
+      material.fileName
+    );
+
+  } catch (error) {
+    setActionError(
+      error.message ||
+        "Couldn't download the material. Please try again."
+    );
+  }
+};
 
   // --- Confirmation dialog: delete material / regenerate code / delete library ---
   const handleConfirm = async () => {
@@ -250,8 +333,10 @@ export default function LibraryDetails() {
         return;
       }
       setConfirm(null);
-    } catch {
-      setActionError("Something went wrong. Please try again.");
+    } catch (error) {
+      setActionError(
+        error.message || "Something went wrong. Please try again."
+      );
       setConfirm(null);
     } finally {
       setBusy(false);
@@ -265,45 +350,105 @@ export default function LibraryDetails() {
       name: library.name,
       courseCode: library.courseCode,
       description: library.description ?? "",
+      acceptingMembers: library.acceptingMembers,
     });
   };
 
   const handleEditChange = (e) => {
-    const { name, value } = e.target;
-    setEditForm((prev) => ({ ...prev, [name]: value }));
+    const { name, value, type, checked } = e.target;
+
+    setEditForm((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+
     setEditError("");
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
-    if (!editForm.name.trim() || !editForm.courseCode.trim()) {
-      setEditError("Library name and course code are required.");
+
+    const name = editForm.name.trim();
+    const courseCode = editForm.courseCode.trim().toUpperCase();
+    const description = editForm.description.trim();
+
+    // Validate required fields
+    if (!name || !courseCode) {
+      setEditError(
+        "Library name and course code are required."
+      );
       return;
     }
+
+    // Validate library name
+    if (name.split(/\s+/).length > 20) {
+      setEditError(
+        "Library name cannot exceed 20 words."
+      );
+      return;
+    }
+
+    // Validate course code
+    if (courseCode.length > 10) {
+      setEditError(
+        "Course code cannot exceed 10 characters."
+      );
+      return;
+    }
+
+    // Validate description
+    if (
+      description &&
+      description.split(/\s+/).length > 300
+    ) {
+      setEditError(
+        "Description cannot exceed 300 words."
+      );
+      return;
+    }
+
     setBusy(true);
     setEditError("");
+
     try {
-      const updated = await updateLibrary(library.id, userId, editForm);
-      setLibrary((prev) => ({ ...prev, ...updated }));
+      const updated = await updateLibrary(
+        library.id,
+        userId,
+        {
+          name,
+          courseCode,
+          description,
+          acceptingMembers: editForm.acceptingMembers,
+        }
+      );
+
+      setLibrary(updated);
       setEditForm(null);
+
     } catch (err) {
       setEditError(
         err.message === "DUPLICATE_NAME"
           ? "You already have a library with this name."
-          : "Something went wrong. Please try again."
+          : err.message ||
+            "Something went wrong. Please try again."
       );
     } finally {
       setBusy(false);
     }
   };
 
-  // ---------- Tabs ----------
-  const tabs = [
-    { value: "materials", label: `Materials (${materials.length})` },
-    { value: "quizzes", label: `Quizzes (${quizzes.length})` },
-    { value: "flashcards", label: `Flashcards (${flashcardSets.length})` },
-  ];
-  if (isEducator) tabs.push({ value: "members", label: `Members (${members.length})` });
+    // ---------- Tabs ----------
+    const tabs = [
+      { value: "materials", label: `Materials (${materials.length})` },
+      { value: "quizzes", label: `Quizzes (${quizzes.length})` },
+      { value: "flashcards", label: `Flashcards (${flashcardSets.length})` },
+    ];
+    if (isOwner) {
+      tabs.push({
+        value: "members",
+        label: `Members (${members.length})`,
+      });
+    }
 
   const emptyHint = (
     <>
@@ -355,8 +500,8 @@ export default function LibraryDetails() {
         )}
       </header>
 
-      {/* Share (educator): code + link + regenerate */}
-      {isEducator && (
+      {/* Share (owner only): code + link + regenerate */}
+      {isOwner && (
         <section className="det-share" aria-label="Share this library">
           <div className="det-share-row">
             <span className="det-share-label">Joining code</span>
@@ -372,6 +517,11 @@ export default function LibraryDetails() {
             </button>
           </div>
           <p className="det-share-link">{shareLink}</p>
+          <p className="det-description">
+            {library.acceptingMembers
+              ? "Membership is open."
+              : "Membership is closed to new members."}
+          </p>
         </section>
       )}
 
@@ -415,10 +565,10 @@ export default function LibraryDetails() {
                         onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
                         autoFocus
                       />
-                      <button type="submit" className="primary-button det-small">
+                      <button type="submit" className="primary-button det-small" disabled={busy}>
                         Save
                       </button>
-                      <button type="button" className="secondary-button det-small" onClick={() => setRenaming(null)}>
+                      <button type="button" className="secondary-button det-small" onClick={() => setRenaming(null)} disabled={busy}>
                         Cancel
                       </button>
                     </form>
@@ -431,22 +581,32 @@ export default function LibraryDetails() {
                         </span>
                       </div>
                       <div className="det-item-actions">
+                          <button
+                            type="button"
+                            className="secondary-button det-small"
+                            onClick={() => handleDownload(m)}
+                            disabled={busy}
+                          >
+                            Download
+                          </button>
                         {isOwner ? (
                           <>
                             <button
                               type="button"
                               className="secondary-button det-small"
                               onClick={() => setRenaming({ id: m.id, value: m.name })}
+                              disabled={busy}
                             >
                               Rename
                             </button>
-                            <button type="button" className="secondary-button det-small" onClick={() => startReplace(m.id)}>
+                            <button type="button" className="secondary-button det-small" onClick={() => startReplace(m.id)} disabled={busy}>
                               Replace
                             </button>
                             <button
                               type="button"
                               className="secondary-button det-small det-danger"
                               onClick={() => setConfirm({ type: "material", item: m })}
+                              disabled={busy}
                             >
                               Delete
                             </button>
@@ -503,8 +663,8 @@ export default function LibraryDetails() {
             </ul>
           ))}
 
-        {/* Members (educator only) */}
-        {tab === "members" &&
+        {/* Members (owner only) */}
+        {isOwner && tab === "members" &&
           (members.length === 0 ? (
             <p className="det-empty">{EMPTY_TEXT.members}. Share the joining code to invite students.</p>
           ) : (
@@ -519,7 +679,13 @@ export default function LibraryDetails() {
       </section>
 
       {/* Hidden file picker used by "Replace" */}
-      <input ref={fileInputRef} type="file" hidden onChange={handleFileChosen} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.docx"
+        hidden
+        onChange={handleFileChosen}
+      />
 
       {/* Delete / regenerate confirmation */}
       {confirm && (
@@ -559,6 +725,23 @@ export default function LibraryDetails() {
                 value={editForm.description}
                 onChange={handleEditChange}
               />
+
+              <label className="det-membership-checkbox">
+              <input
+                type="checkbox"
+                name="acceptingMembers"
+                checked={editForm.acceptingMembers}
+                onChange={handleEditChange}
+                disabled={busy}
+              />
+              <span>Accept new members</span>
+            </label>
+
+            <p className="det-description">
+              {editForm.acceptingMembers
+                ? "Students with a valid joining code can join this library."
+                : "New students cannot join. Existing members retain access."}
+            </p>
 
               {editError && (
                 <p className="error-message" role="alert">
