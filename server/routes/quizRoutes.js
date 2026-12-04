@@ -1,6 +1,7 @@
 import express from "express";
 
 import {
+  getMyQuizzes,
   createQuiz,
   getQuizForEdit,
   updateQuizSettings,
@@ -22,6 +23,9 @@ const router = express.Router();
 
 // Every quiz route needs a logged-in student or educator
 router.use(protect, authorizeRoles("student", "educator"));
+
+// Quizzes from the user's libraries (optionally ?libraryId=...)
+router.get("/", getMyQuizzes);
 
 // Create a draft quiz
 router.post("/", createQuiz);

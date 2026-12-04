@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Library from "../models/Library.js";
 import Quiz from "../models/Quiz.js";
 import QuizAttempt from "../models/QuizAttempt.js";
 import validateQuizQuestion from "../utils/validateQuizQuestion.js";
@@ -212,9 +213,25 @@ export const createQuiz = async (req, res) => {
       return res.status(400).json({ success: false, message: "Quiz title is required." });
     }
 
-    // TODO(libraries): once the Library model is on main, check the user owns this library
     if (!isValidId(libraryId)) {
       return res.status(400).json({ success: false, message: "Invalid library ID." });
+    }
+
+    // Only the library owner can create quizzes in it (same rule as managing the library)
+    const library = await Library.findOne({
+      _id: libraryId,
+      $or: [{ ownerId: req.user._id }, { memberIds: req.user._id }],
+    });
+
+    if (!library) {
+      return res.status(404).json({ success: false, message: "Library not found." });
+    }
+
+    if (String(library.ownerId) !== String(req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: "Only the library owner can create quizzes in this library.",
+      });
     }
 
     const { error, settings } = validateSettings(body, req.user.role);
@@ -642,5 +659,113 @@ export const unpublishQuiz = async (req, res) => {
     });
   } catch (error) {
     return handleError(res, error, "Unable to unpublish the quiz");
+  }
+};
+
+// ========================================
+// Quiz list helpers
+// ========================================
+
+// "open", "upcoming" or "closed", based on the availability dates
+const getAvailability = (quiz, now) => {
+  if (quiz.availableFrom && now < quiz.availableFrom) return "upcoming";
+  if (quiz.availableUntil && now > quiz.availableUntil) return "closed";
+  return "open";
+};
+
+// One quiz in a list: no questions or answers, plus library and attempt details
+const formatQuizListItem = (quiz, library, userId, attemptsUsed, now) => {
+  const isOwner = String(quiz.ownerId) === String(userId);
+  const attemptsLeft =
+    quiz.maxAttempts === null ? null : Math.max(quiz.maxAttempts - attemptsUsed, 0);
+
+  return {
+    id: quiz._id,
+    libraryId: quiz.libraryId,
+    libraryName: library ? library.name : "",
+    courseCode: library ? library.courseCode : "",
+    title: quiz.title,
+    description: quiz.description,
+    questionCount: quiz.questions.length,
+    status: quiz.status,
+    isOwner,
+    totalTimeSeconds: quiz.totalTimeSeconds,
+    totalPoints: quiz.totalPoints,
+    availableFrom: quiz.availableFrom,
+    availableUntil: quiz.availableUntil,
+    availability: getAvailability(quiz, now),
+    maxAttempts: quiz.maxAttempts,
+    attemptsUsed,
+    attemptsLeft,
+    publishedAt: quiz.publishedAt,
+    updatedAt: quiz.updatedAt,
+  };
+};
+
+// ========================================
+// GET /api/quizzes
+// GET /api/quizzes?libraryId=...
+// Quizzes from every library the user owns or joined:
+//   - their own quizzes in any status (draft, published, archived)
+//   - other people's quizzes only when published
+// No questions or answers are included.
+// ========================================
+export const getMyQuizzes = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { libraryId } = req.query;
+
+    // Libraries the user can see (same rule as the library routes)
+    const libraryFilter = { $or: [{ ownerId: userId }, { memberIds: userId }] };
+
+    if (libraryId !== undefined) {
+      if (!isValidId(libraryId)) {
+        return res.status(400).json({ success: false, message: "Invalid library ID." });
+      }
+      libraryFilter._id = libraryId;
+    }
+
+    const libraries = await Library.find(libraryFilter).select("name courseCode");
+
+    if (libraryId !== undefined && libraries.length === 0) {
+      return res.status(404).json({ success: false, message: "Library not found." });
+    }
+
+    const libraryById = new Map(libraries.map((library) => [String(library._id), library]));
+
+    const quizzes = await Quiz.find({
+      libraryId: { $in: libraries.map((library) => library._id) },
+      $or: [{ ownerId: userId }, { status: "published" }],
+    }).sort({ updatedAt: -1 });
+
+    // How many submitted attempts the user has on each quiz
+    const counts = await QuizAttempt.aggregate([
+      {
+        $match: {
+          userId: new mongoose.Types.ObjectId(String(userId)),
+          quizId: { $in: quizzes.map((quiz) => quiz._id) },
+          status: "submitted",
+        },
+      },
+      { $group: { _id: "$quizId", count: { $sum: 1 } } },
+    ]);
+    const attemptsByQuiz = new Map(counts.map((item) => [String(item._id), item.count]));
+
+    const now = new Date();
+
+    return res.json({
+      success: true,
+      quizzes: quizzes.map((quiz) =>
+        formatQuizListItem(
+          quiz,
+          libraryById.get(String(quiz.libraryId)),
+          userId,
+          attemptsByQuiz.get(String(quiz._id)) || 0,
+          now
+        )
+      ),
+    });
+  } catch (error) {
+    return handleError(res, error, "Unable to load quizzes");
   }
 };

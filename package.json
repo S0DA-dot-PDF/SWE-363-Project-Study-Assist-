@@ -26,7 +26,6 @@
     "lucide-react": "^1.72.0",
     "mongodb": "^7.9.1",
     "mongoose": "^9.13.1",
-    "multer": "^2.5.0",
     "nodemailer": "^10.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
