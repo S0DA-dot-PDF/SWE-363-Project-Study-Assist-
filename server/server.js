@@ -5,10 +5,12 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import libraryRoutes from "./routes/libraryRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
 import liveMatchRoutes from "./routes/liveMatchRoutes.js";
 import advertisementRoutes from "./routes/advertisementRoutes.js";
 import dashboardAdvertisementRoutes from "./routes/dashboardAdvertisementRoutes.js";
+import materialRoutes from "./routes/materialRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
@@ -44,6 +46,12 @@ app.use("/api/users", userRoutes);
 
 // Admin routes
 app.use("/api/admin", adminRoutes);
+
+// Library routes
+app.use("/api/libraries", libraryRoutes);
+
+// Material routes
+app.use("/api/materials", materialRoutes);
 
 // Health check route
 app.get("/api/health", (req, res) => {

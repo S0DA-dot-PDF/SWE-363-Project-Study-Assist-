@@ -143,12 +143,35 @@ function App() {
             </ProtectedRoute>
              }
         />
-        <Route path="/libraries" element={<MyLibraries />} />
-        <Route path="/libraries/join" element={<JoinLibrary />} />
-        <Route path="/libraries/create" element={<CreateLibrary />} />
-        <Route path="/libraries/:id" element={<LibraryDetails />} />
-        <Route path="/libraries/:id/upload" element={<UploadMaterial />} />
-        <Route path="/libraries/:id/create" element={<CreateMenu />} />
+        <Route
+          path="/libraries"
+          element={<ProtectedRoute><MyLibraries /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/join"
+          element={<ProtectedRoute><JoinLibrary /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/create"
+          element={<ProtectedRoute><CreateLibrary /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/:id"
+          element={<ProtectedRoute><LibraryDetails /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/:id/upload"
+          element={<ProtectedRoute><UploadMaterial /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/:id/create"
+          element={<ProtectedRoute><CreateMenu /></ProtectedRoute>}
+        />
         <Route path="/summaries" element={<AISummaries />} />
         <Route path="/libraries/:id/flashcards/create" element={<ProtectedRoute><CreateFlashcards /></ProtectedRoute>} />
         <Route path="/libraries/:id/flashcards/generating" element={<ProtectedRoute><GeneratingFlashcards /></ProtectedRoute>} />

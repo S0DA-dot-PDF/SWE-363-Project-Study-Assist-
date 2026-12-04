@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { getLibraryByCode, joinLibrary } from "../../data";
+import { joinLibrary } from "../../data";
 
 // Placeholder routes: keep in sync with MyLibraries.jsx.
 const ROUTES = {
@@ -10,7 +10,7 @@ const ROUTES = {
 
 export default function JoinLibrary() {
   const currentUser = JSON.parse(localStorage.getItem("currentUser"));
-  const userId = currentUser?.id ?? 1;
+  
   const isEducator = currentUser?.role === "educator";
   const [searchParams] = useSearchParams();
   const [code, setCode] = useState(searchParams.get("code") ?? "");
@@ -26,50 +26,50 @@ export default function JoinLibrary() {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (isEducator) {
-        setError("Educators cannot join libraries.");
-        return;
-    }
-    const trimmed = code.trim();
+  e.preventDefault();
 
-    // Validation 1: code not empty
-    if (!trimmed) {
-      setError("Please enter a joining code.");
-      return;
-    }
+  setError("");
+  setResult(null);
 
-    setBusy(true);
-    setError("");
-    try {
-      const library = await getLibraryByCode(trimmed, userId);
+  if (currentUser?.role !== "student") {
+    setError("Only students can join libraries.");
+    return;
+  }
 
-      // Validation 2: library exists
-      if (!library) {
-        setError("That code isn't valid. Check it and try again.");
-        return;
-      }
+  const cleanCode = code.trim().toUpperCase();
 
-      // Validation 3: not already a member -> button becomes "Open Library"
-      if (library.isMember) {
-        setResult({ type: "member", library });
-        return;
-      }
+  // Validate required joining code
+  if (!cleanCode) {
+    setError("Please enter a joining code.");
+    return;
+  }
 
-      // Validation 4: library accepts members
-      if (!library.acceptingMembers) {
-        setError("This library isn't accepting new members right now.");
-        return;
-      }
+  // Validate the approved joining code format
+  if (!/^[A-Z0-9]{8}$/.test(cleanCode)) {
+    setError(
+      "Enter a valid 8-character joining code."
+    );
+    return;
+  }
 
-      await joinLibrary(library.id, userId);
-      setResult({ type: "joined", library });
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  setBusy(true);
+
+  try {
+    const data = await joinLibrary(cleanCode);
+
+    setResult({
+      type: data.alreadyMember ? "member" : "joined",
+      library: data.library,
+    });
+
+  } catch (error) {
+    setError(
+      error.message || "Something went wrong. Please try again."
+    );
+  } finally {
+    setBusy(false);
+  }
+};
 
   if (isEducator) {
     return <Navigate to="/libraries" replace />;
@@ -91,7 +91,7 @@ export default function JoinLibrary() {
             type="text"
             value={code}
             onChange={handleChange}
-            placeholder="e.g. SWE363-AB12"
+            placeholder="e.g. AB12CD34"
             autoComplete="off"
             aria-invalid={Boolean(error)}
             aria-describedby="join-feedback"
@@ -101,7 +101,7 @@ export default function JoinLibrary() {
             {error && <p className="error-message">{error}</p>}
             {result?.type === "member" && (
               <p className="success-message">
-                You're already a member of {result.library.name}.
+                You already have access to {result.library.name}.
               </p>
             )}
             {result?.type === "joined" && (
