@@ -7,6 +7,8 @@ import {
   saveQuestions,
   addAiQuestions,
   deleteQuiz,
+  publishQuiz,
+  unpublishQuiz,
   // Single-question routes, not used by the pages yet (see below)
   // addQuestion,
   // reorderQuestions,
