@@ -94,9 +94,13 @@ export async function getLibrary(id, userId) {
   }
 }
 
+// Retrieve real materials belonging to a library
 export async function getMaterials(libraryId) {
-  await delay(200);
-  return mockMaterials.filter((m) => m.libraryId === libraryId).map((m) => ({ ...m }));
+  const data = await materialRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/materials`
+  );
+
+  return data.materials;
 }
 
 export async function getQuizzes(libraryId) {
@@ -160,25 +164,95 @@ export async function getMembers(libraryId) {
   return data.members;
 }
 
+// Rename a stored material
 export async function renameMaterial(materialId, name) {
-  await delay(200);
-  const m = mockMaterials.find((x) => x.id === materialId);
-  if (!m) throw new Error("NOT_FOUND");
-  m.name = name.trim();
+  const data = await materialRequest(
+    `/materials/${encodeURIComponent(materialId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }
+  );
+
+  return data.material;
 }
 
-/** Mock replace: only the file name changes, there is no real file. */
-export async function replaceMaterial(materialId, fileName) {
-  await delay(200);
-  const m = mockMaterials.find((x) => x.id === materialId);
-  if (!m) throw new Error("NOT_FOUND");
-  m.fileName = fileName;
-  m.uploadedAt = new Date().toISOString().slice(0, 10);
+// Replace the actual stored material file
+export async function replaceMaterial(
+  materialId,
+  file,
+  onProgress = () => {}
+) {
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  const data = await materialUploadRequest(
+    `/materials/${encodeURIComponent(materialId)}/file`,
+    "PUT",
+    formData,
+    onProgress
+  );
+
+  return data.material;
 }
 
+// Delete a material and its stored file
 export async function deleteMaterial(materialId) {
-  await delay(200);
-  removeWhere(mockMaterials, (m) => m.id === materialId);
+  await materialRequest(
+    `/materials/${encodeURIComponent(materialId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  return true;
+}
+
+// Download an authorized material
+export async function downloadMaterial(
+  materialId,
+  fileName
+) {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    throw createMaterialError(401);
+  }
+
+  const response = await fetch(
+    `${MATERIAL_API_BASE}/materials/${encodeURIComponent(materialId)}/download`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+
+    throw createMaterialError(
+      response.status,
+      data?.message
+    );
+  }
+
+  const blob = await response.blob();
+  const downloadUrl = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  link.href = downloadUrl;
+  link.download = fileName || "material";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => {
+    URL.revokeObjectURL(downloadUrl);
+  }, 1000);
 }
 
 // LIB-04
@@ -230,40 +304,28 @@ export async function regenerateJoinCode(id) {
 
   return data.library.joinCode;
 }
-/**  
- * LIB-05
- * Mock upload for LIB-05.
- * Simulates upload progress and handles failures.
- * TEST HOOK: a file whose name contains "fail" (e.g. fail.pdf) rejects, so the "upload failed" state can be tested. Remove this line when the real API replaces the mock.
- */
-export function uploadMaterial(libraryId, { name, file }, onProgress = () => {}) {
-  return new Promise((resolve, reject) => {
-    let percent = 0;
-    const timer = setInterval(() => {
-      percent = Math.min(100, percent + 10);
-      onProgress(percent);
 
-      if (percent === 50 && file.name.toLowerCase().includes("fail")) {
-        clearInterval(timer);
-        reject(new Error("UPLOAD_FAILED"));
-        return;
-      }
+// Upload a material to GridFS
+export async function uploadMaterial(
+  libraryId,
+  { name, file },
+  onProgress = () => {}
+) {
+  const formData = new FormData();
 
-      if (percent === 100) {
-        clearInterval(timer);
-        const material = {
-          id: Math.max(0, ...mockMaterials.map((m) => m.id)) + 1,
-          libraryId: Number(libraryId),
-          name,
-          fileName: file.name,
-          uploadedAt: new Date().toISOString().slice(0, 10),
-        };
-        mockMaterials.push(material);
-        resolve(material);
-      }
-    }, 150);
-  });
+  formData.append("name", name);
+  formData.append("file", file);
+
+  const data = await materialUploadRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/materials`,
+    "POST",
+    formData,
+    onProgress
+  );
+
+  return data.material;
 }
+
 
  const API_URL = "http://localhost:5001/api/admin";
 
@@ -312,6 +374,135 @@ const libraryRequest = async (url = "", options = {}) => {
   }
 
   return data;
+};
+
+// Material API configuration
+const MATERIAL_API_BASE =
+  (import.meta.env.VITE_API_URL ||
+    "http://localhost:5001/api").replace(/\/+$/, "");
+
+// Create consistent material API errors
+const createMaterialError = (status, message) => {
+  const error = new Error(
+    status === 401
+      ? "Your session has expired. Please log in again."
+      : message || "Unable to complete this action."
+  );
+
+  error.status = status;
+  return error;
+};
+
+// Send authenticated material requests
+const materialRequest = async (url, options = {}) => {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    throw createMaterialError(401);
+  }
+
+  const response = await fetch(
+    `${MATERIAL_API_BASE}${url}`,
+    {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw createMaterialError(
+      response.status,
+      data?.message
+    );
+  }
+
+  if (!data || data.success !== true) {
+    throw new Error("Invalid response from the server.");
+  }
+
+  return data;
+};
+
+// Upload files with real transmission progress
+const materialUploadRequest = (
+  url,
+  method,
+  formData,
+  onProgress = () => {}
+) => {
+  return new Promise((resolve, reject) => {
+    const accessToken = getAccessToken();
+
+    if (!accessToken) {
+      reject(createMaterialError(401));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+
+    xhr.open(
+      method,
+      `${MATERIAL_API_BASE}${url}`
+    );
+
+    xhr.setRequestHeader(
+      "Authorization",
+      `Bearer ${accessToken}`
+    );
+
+    xhr.responseType = "json";
+
+    // Report actual upload progress
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        const percent = Math.round(
+          (event.loaded / event.total) * 100
+        );
+
+        onProgress(percent);
+      }
+    };
+
+    xhr.onload = () => {
+      const data = xhr.response;
+
+      if (
+        xhr.status >= 200 &&
+        xhr.status < 300 &&
+        data?.success === true
+      ) {
+        onProgress(100);
+        resolve(data);
+      } else {
+        reject(
+          createMaterialError(
+            xhr.status,
+            data?.message
+          )
+        );
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new Error(
+          "Unable to connect to the server. Please try again."
+        )
+      );
+    };
+
+    xhr.onabort = () => {
+      reject(new Error("Upload cancelled."));
+    };
+
+    xhr.send(formData);
+  });
 };
 
 const adminRequest = async (url, options = {}) => {

@@ -9,6 +9,7 @@ import {
   renameMaterial,
   replaceMaterial,
   deleteMaterial,
+  downloadMaterial,
   updateLibrary,
   deleteLibrary,
   regenerateJoinCode,
@@ -126,7 +127,7 @@ export default function LibraryDetails() {
         ? await getMembers(lib.id)
         : [];
 
-      const mats = [];
+      const mats = await getMaterials(lib.id);
       const qs = [];
       const fcs = [];
       setLibrary(lib);
@@ -203,18 +204,38 @@ export default function LibraryDetails() {
   // --- Rename material ---
   const handleRenameSubmit = async (e) => {
     e.preventDefault();
+
     const value = renaming.value.trim();
+
     if (!value) {
       setActionError("Material name can't be empty.");
       return;
     }
+
+    if (value.split(/\s+/).length > 20) {
+      setActionError(
+        "Material name cannot exceed 20 words."
+      );
+      return;
+    }
+
     setActionError("");
+    setBusy(true);
+
     try {
       await renameMaterial(renaming.id, value);
-      await refreshMaterials();
+
       setRenaming(null);
-    } catch {
-      setActionError("Couldn't rename the material. Please try again.");
+
+      await refreshMaterials();
+
+    } catch (error) {
+      setActionError(
+        error.message ||
+          "Couldn't rename the material. Please try again."
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -226,16 +247,74 @@ export default function LibraryDetails() {
 
   const handleFileChosen = async (e) => {
     const file = e.target.files[0];
-    e.target.value = ""; // lets the same file be picked again later
-    if (!file || replaceTargetId.current === null) return;
+
+    e.target.value = "";
+
+    const materialId = replaceTargetId.current;
+
+    replaceTargetId.current = null;
+
+    if (!file || materialId === null) return;
+
     setActionError("");
+
+    const extension = file.name
+      .split(".")
+      .pop()
+      .toLowerCase();
+
+    if (!["pdf", "docx"].includes(extension)) {
+      setActionError(
+        "Only PDF and DOCX files are allowed."
+      );
+      return;
+    }
+
+    if (file.size === 0) {
+      setActionError("The selected file is empty.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setActionError(
+        "File cannot exceed 5 MB."
+      );
+      return;
+    }
+
+    setBusy(true);
+
     try {
-      await replaceMaterial(replaceTargetId.current, file.name);
+      await replaceMaterial(materialId, file);
+
       await refreshMaterials();
-    } catch {
-      setActionError("Couldn't replace the file. Please try again.");
+
+    } catch (error) {
+      setActionError(
+        error.message ||
+          "Couldn't replace the file. Please try again."
+      );
+    } finally {
+      setBusy(false);
     }
   };
+
+  const handleDownload = async (material) => {
+  setActionError("");
+
+  try {
+    await downloadMaterial(
+      material.id,
+      material.fileName
+    );
+
+  } catch (error) {
+    setActionError(
+      error.message ||
+        "Couldn't download the material. Please try again."
+    );
+  }
+};
 
   // --- Confirmation dialog: delete material / regenerate code / delete library ---
   const handleConfirm = async () => {
@@ -254,7 +333,7 @@ export default function LibraryDetails() {
         return;
       }
       setConfirm(null);
-    } catch {
+    } catch (error) {
       setActionError(
         error.message || "Something went wrong. Please try again."
       );
@@ -271,6 +350,7 @@ export default function LibraryDetails() {
       name: library.name,
       courseCode: library.courseCode,
       description: library.description ?? "",
+      acceptingMembers: library.acceptingMembers,
     });
   };
 
@@ -485,10 +565,10 @@ export default function LibraryDetails() {
                         onChange={(e) => setRenaming({ ...renaming, value: e.target.value })}
                         autoFocus
                       />
-                      <button type="submit" className="primary-button det-small">
+                      <button type="submit" className="primary-button det-small" disabled={busy}>
                         Save
                       </button>
-                      <button type="button" className="secondary-button det-small" onClick={() => setRenaming(null)}>
+                      <button type="button" className="secondary-button det-small" onClick={() => setRenaming(null)} disabled={busy}>
                         Cancel
                       </button>
                     </form>
@@ -501,22 +581,32 @@ export default function LibraryDetails() {
                         </span>
                       </div>
                       <div className="det-item-actions">
+                          <button
+                            type="button"
+                            className="secondary-button det-small"
+                            onClick={() => handleDownload(m)}
+                            disabled={busy}
+                          >
+                            Download
+                          </button>
                         {isOwner ? (
                           <>
                             <button
                               type="button"
                               className="secondary-button det-small"
                               onClick={() => setRenaming({ id: m.id, value: m.name })}
+                              disabled={busy}
                             >
                               Rename
                             </button>
-                            <button type="button" className="secondary-button det-small" onClick={() => startReplace(m.id)}>
+                            <button type="button" className="secondary-button det-small" onClick={() => startReplace(m.id)} disabled={busy}>
                               Replace
                             </button>
                             <button
                               type="button"
                               className="secondary-button det-small det-danger"
                               onClick={() => setConfirm({ type: "material", item: m })}
+                              disabled={busy}
                             >
                               Delete
                             </button>
@@ -589,7 +679,13 @@ export default function LibraryDetails() {
       </section>
 
       {/* Hidden file picker used by "Replace" */}
-      <input ref={fileInputRef} type="file" hidden onChange={handleFileChosen} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.docx"
+        hidden
+        onChange={handleFileChosen}
+      />
 
       {/* Delete / regenerate confirmation */}
       {confirm && (
