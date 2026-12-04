@@ -1,18 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { getFlashcardSet } from "../../data";
 
 /*
-  FC-04  Study Flashcards
-  The cards from FC-03 come in random order. Tap the card to flip it, then mark it:
-  slide it left = wrong, slide it right = right (or the side bars, or the ← and → keys).
-  A wrong card goes back in at a random later place, until it's answered right.
-  When every card is right → "All done!" and Play again (shuffled again). No scoring.
-  Menu: back to the library, or the dashboard.
-  The cards arrive in the link's state from FC-03: { title, cards, libraryId }
-  - Opened without them (typed in or refreshed) → message + back to the set
+  FC-04 Study Flashcards
+
+  Retrieves a saved flashcard set from the backend.
+  Library owners and joined members can study its cards.
+
+  Cards are shuffled at the start of the session.
+  Users flip cards and mark them right or wrong.
+  Incorrect cards return to the remaining deck.
+
+  When all cards are answered correctly, users can
+  play again with a newly shuffled deck.
+
+  Study progress remains local to the current session.
+  No scores or individual answers are stored.
 */
 
-// TODO(routes): fill in once the FC routes exist in App.jsx
 const ROUTES = {
   set: (id) => `/flashcards/${id}`, // FC-03
   library: (id) => `/libraries/${id}`, // LIB-04
@@ -41,10 +47,113 @@ function putBackLater(rest, card) {
   return [...rest.slice(0, index), card, ...rest.slice(index)];
 }
 
+
 export default function StudyFlashcards() {
   const { id } = useParams();
-  const { state } = useLocation();
-  const cards = state?.cards ?? [];
+
+  const [set, setSet] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setStatus("loading");
+      setError("");
+
+      try {
+        const found = await getFlashcardSet(id);
+
+        if (cancelled) return;
+
+        if (!found) {
+          setStatus("notfound");
+          return;
+        }
+
+        setSet(found);
+        setStatus("ready");
+
+      } catch (error) {
+        if (cancelled) return;
+
+        setError(
+          error.message || "Couldn't load these flashcards."
+        );
+        setStatus("error");
+      }
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, retry]);
+
+  if (status === "loading") {
+    return (
+      <main className="lib-page">
+        <p className="lib-message" role="status">
+          Loading flashcards…
+        </p>
+      </main>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <main className="lib-page">
+        <div className="lib-message" role="alert">
+          <p>{error}</p>
+
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setRetry((prev) => prev + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (status === "notfound") {
+    return (
+      <main className="lib-page">
+        <div className="lib-message" role="alert">
+          <p>
+            This flashcard set doesn't exist, or you
+            don't have access to it.
+          </p>
+
+          <Link
+            to={ROUTES.myLibraries}
+            className="primary-button"
+          >
+            Back to My Libraries
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <StudySession
+      key={id}
+      id={id}
+      state={set}
+    />
+  );
+}
+
+// Existing study functionality
+function StudySession({ id, state }) {
+  const cards = state.cards;
+
 
   const [deck, setDeck] = useState(() => shuffle(cards)); // cards still to get right; deck[0] is showing
   const [flipped, setFlipped] = useState(false);
@@ -119,7 +228,7 @@ export default function StudyFlashcards() {
     return (
       <main className="lib-page">
         <div className="lib-message" role="alert">
-          <p>{state ? "This set has no cards to study yet." : "Open a flashcard set to study it."}</p>
+          <p>This set has no cards to study yet.</p>
           <Link to={ROUTES.set(id)} className="primary-button">
             Go to the flashcard set
           </Link>

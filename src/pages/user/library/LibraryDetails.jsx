@@ -121,15 +121,15 @@ export default function LibraryDetails() {
         setStatus("notfound");
         return;
       }
-      // Load real library members.
-      // Content integration will be completed separately.
+      // Load library members, materials and flashcards.
+      // Quiz integration will be completed separately.
       const mems = lib.isOwner
         ? await getMembers(lib.id)
         : [];
 
       const mats = await getMaterials(lib.id);
       const qs = [];
-      const fcs = [];
+      const fcs = await getFlashcardSets(lib.id);
       setLibrary(lib);
       setMaterials(mats);
       setQuizzes(qs);

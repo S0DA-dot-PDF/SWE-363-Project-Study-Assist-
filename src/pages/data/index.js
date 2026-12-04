@@ -1,5 +1,5 @@
 import { mockLibraries } from "./mockLibraries";
-import { mockMaterials, mockQuizzes, mockFlashcardSets } from "./mockContent";
+import { mockMaterials, mockQuizzes, } from "./mockContent";
 import { mockUsers } from "./mockUsers";
 
 
@@ -108,51 +108,131 @@ export async function getQuizzes(libraryId) {
   return mockQuizzes.filter((q) => q.libraryId === libraryId).map((q) => ({ ...q }));
 }
 
+
+// ========================================
+// Flashcards API
+// ========================================
+
+// Reuse the existing authenticated JSON request helper
+const flashcardRequest = (url, options = {}) => {
+  return materialRequest(url, options);
+};
+
+// Retrieve flashcard sets belonging to a library
+// Accessible to the owner and joined members
 export async function getFlashcardSets(libraryId) {
-  await delay(200);
-  return mockFlashcardSets.filter((f) => f.libraryId === libraryId).map((f) => ({ ...f }));
-}
-
-export async function getFlashcardSetsForUser(userId) {
-  await delay(200);
-const accessibleLibraries = mockLibraries.filter(
-    (library) => String(library.ownerId) === String(userId)
+  const data = await flashcardRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/flashcards`
   );
-  const librariesById = new Map(accessibleLibraries.map((library) => [library.id, library]));
 
-  return mockFlashcardSets
-    .filter((set) => librariesById.has(set.libraryId))
-    .map((set) => {
-      const library = librariesById.get(set.libraryId);
-      return {
-        ...set,
-        libraryName: library.name,
-        courseCode: library.courseCode,
-      };
-    });
+  return data.flashcardSets;
 }
 
+// Retrieve sets from all owned and joined libraries
+export async function getFlashcardSetsForUser(userId) {
+  const data = await flashcardRequest("/flashcards");
+
+  return data.flashcardSets;
+}
+
+// Retrieve a specific set and its cards
 export async function getFlashcardSet(id, userId) {
-  await delay(200);
-  const set = mockFlashcardSets.find((item) => String(item.id) === String(id));
-  if (!set) return null;
+  try {
+    const data = await flashcardRequest(
+      `/flashcards/${encodeURIComponent(id)}`
+    );
 
-  const library = mockLibraries.find((item) => item.id === set.libraryId);
-  if (!library) return null;
-  const hasAccess = String(library.ownerId) === String(userId);
-  if (!hasAccess) return null;
+    return data.flashcardSet;
 
-  return {
-    ...set,
-    libraryName: library.name,
-    courseCode: library.courseCode,
-  };
+  } catch (error) {
+    if (error.status === 404) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
+// Create and save a flashcard set
+export async function createFlashcardSet(libraryId, fields) {
+  const data = await flashcardRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/flashcards`,
+    {
+      method: "POST",
+      body: JSON.stringify(fields),
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+// Update flashcard set metadata (owner only)
+export async function updateFlashcardSet(id, updates) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+// Delete an entire flashcard set (owner only)
 export async function deleteFlashcardSet(id) {
-  await delay(200);
-  removeWhere(mockFlashcardSets, (set) => String(set.id) === String(id));
+  await flashcardRequest(
+    `/flashcards/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  return true;
 }
+
+// Add a card to a flashcard set (owner only)
+export async function addFlashcard(setId, card) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(setId)}/cards`,
+    {
+      method: "POST",
+      body: JSON.stringify(card),
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+// Edit an individual flashcard (owner only)
+export async function updateFlashcard(
+  setId,
+  cardId,
+  card
+) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(setId)}/cards/${encodeURIComponent(cardId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(card),
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+// Delete an individual flashcard (owner only)
+export async function deleteFlashcard(setId, cardId) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(setId)}/cards/${encodeURIComponent(cardId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  return data.flashcardSet;
+}
+
 
 // LIB-04
 // Retrieve actual library members (owner only)
