@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from "react";
 import { getLibrariesForUser } from "../../data";
 import { mockFlashcardCards, mockFlashcardSets } from "../../data/mockContent";
+import NotificationBell from "./NotificationBell.jsx";
 
 function Dashboard({ activeAdvertisement }) {
   //Retrieve the currently logged-in user's information from localStorage
@@ -45,7 +46,7 @@ useEffect(() => {
 }, [currentUser?.id]);
 
 const [publishedAd, setPublishedAd] = useState(null);
-const [isAdLoading, setIsAdLoading] = useState(true);
+const [isAdLoading, setIsAdLoading] = useState(false);
 useEffect(() => {
   const token = localStorage.getItem("accessToken");
   if (!token) {
@@ -68,7 +69,7 @@ useEffect(() => {
 
       const { advertisement } = await response.json();
       if (!advertisement) return;
-
+      setIsAdLoading(true);
       const media = await fetch(`${apiOrigin}${advertisement.url}`, options);
       if (!media.ok) throw new Error(`Ad image returned ${media.status}`);
 
@@ -111,10 +112,6 @@ const displayedAd = publishedAd ?? activeAdvertisement;
     : "/libraries/create";
   const demoFlashcardSet = mockFlashcardSets[0];
 
-  if (isAdLoading) {
-    return <p role="status">Loading dashboard…</p>;
-  }
-
   return (
     <main className="dashboard-page">
       <section className="dashboard-header">
@@ -125,12 +122,19 @@ const displayedAd = publishedAd ?? activeAdvertisement;
 
           <h1>{currentUser.name}</h1>
         </div>
-
-        <Link to="/profile" className="profile-link">
-          <User size={18} />
-          View Profile
-        </Link>
+        <div className="d-flex align-items-center gap-2">
+             <NotificationBell />
+           <Link to="/profile" className="profile-link">
+             <User size={18} />
+                View Profile
+           </Link>
+        </div>
       </section>
+      {isAdLoading && !displayedAd && (
+        <div className="dashboard-ad-skeleton" role="status">
+          <span className="visually-hidden">Loading advertisement…</span>
+        </div>
+      )}
     {displayedAd?.url && displayedAd?.type && (
       <div className="dashboard-ad">
         <img src={displayedAd.url} alt={displayedAd.title || "Advertisement"} />

@@ -1,27 +1,57 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {useNavigate, Link} from "react-router-dom";
+import { getSupportTickets, runSupportTicketAction} from "../data/index.js";
+
 function SupportTickets() {
     const navigate = useNavigate();
-  const [tickets, setTickets] = useState([{
-    id: 1,
-    user: "Student 1",
-    subject: "Quiz does not open",
-    status: "Open",
-    message: "Email verification isn't working for me."
-    },
-    {
-    id: 2,
-    user: "Educator 1",
-    subject: "Unable to publish quiz",
-    status: "Open",
-    message: "I have attached my materials, but the question-generation feature is not working."
-    },
-    ]);
-function deleteTicket(ticketId) {
-  const remainingTickets = tickets.filter(
-    (ticket) => ticket.id !== ticketId
-  );
-  setTickets(remainingTickets);
+  const [tickets, setTickets] = useState([]);
+  const [loadError, setLoadError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    getSupportTickets(controller.signal)
+      .then((records) => {
+        if (controller.signal.aborted) return;
+
+        setTickets(records.map((ticket) => ({
+          id: ticket._id,
+          user: ticket.submittedBy?.fullName || "Unknown user",
+          subject: ticket.subject,
+          status: ticket.status,
+          message: ticket.description,
+          sentToDeveloper: ticket.sentToDeveloper,
+        })));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setLoadError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+async function handleTicketAction(ticket, action) {
+  if (action === "delete" &&
+      !window.confirm(`Permanently delete "${ticket.subject}"?`)) return;
+
+  setLoadError("");
+
+  try {
+    await runSupportTicketAction(ticket.id, action);
+    setTickets((previous) =>
+      action === "delete"
+        ? previous.filter((item) => item.id !== ticket.id)
+        : previous.map((item) =>
+            item.id === ticket.id ? { ...item, sentToDeveloper: true } : item
+          )
+    );
+  } catch (error) {
+    setLoadError(error.message);
+  }
 }
 
 function escalateTicket(ticketId) {
@@ -46,8 +76,11 @@ function escalateTicket(ticketId) {
             Back to Admin Dashboard
           </Link>
         </div>
-      {tickets.length === 0 && <p className="alert alert-info">
-          No tickets need to be processed. </p>}
+      {isLoading && <p role="status">Loading tickets…</p>}
+       {loadError && <p role="alert">{loadError}</p>}
+       {!isLoading && !loadError && tickets.length === 0 && (
+         <p className="alert alert-info">No tickets need to be processed.</p>
+       )}
       {tickets.map((ticket) => (
         <div key={ticket.id} className="review-card">
         <h2 className="h5">{ticket.subject}</h2>
@@ -59,15 +92,13 @@ function escalateTicket(ticketId) {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => escalateTicket(ticket.id)}
-            disabled={ticket.status === "Escalated"}
+            onClick={() => handleTicketAction(ticket, "send")}
+            disabled={ticket.sentToDeveloper}
           >
-            {ticket.status === "Escalated"
-              ? "Sent to Developer"
-              : "Send to Developer"}
+            {ticket.sentToDeveloper ? "Sent to Developer" : "Send to Developer"}
           </button>
 
-          <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => deleteTicket(ticket.id)}>
+          <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => handleTicketAction(ticket, "delete")}>
             Delete Ticket
           </button>
         </div>

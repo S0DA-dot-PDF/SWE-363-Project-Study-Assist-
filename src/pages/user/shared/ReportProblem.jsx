@@ -1,6 +1,7 @@
 // SHR-04
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { submitSupportTicket } from "../../data/index.js";
 
 function ReportProblem() {
   //Store the values entered by the user
@@ -8,13 +9,13 @@ function ReportProblem() {
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [attachment, setAttachment] = useState(null);
-
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [ticketId, setTicketId] = useState("");
 
   //Handle report submission
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) =>  {
     event.preventDefault();
 
     setError("");
@@ -51,8 +52,34 @@ function ReportProblem() {
       }
     }
 
-    //Create a temporary ticket ID before connecting to a database
-    const generatedTicketId = `TICKET-${Date.now()}`;
+
+    if (attachment) {
+      setError("Attachments aren't supported by the server yet. Submit without a file.");
+      return;
+    }
+
+    const form = event.currentTarget;
+    setIsSubmitting(true);
+
+    try {
+      const data = await submitSupportTicket({
+        category: category.trim(),
+        subject: subject.trim(),
+        description: description.trim(),
+      });
+
+      setTicketId(data.ticketId);
+      setSuccess(data.message);
+      setCategory("");
+      setSubject("");
+      setDescription("");
+      setAttachment(null);
+      form.reset();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
 
     setTicketId(generatedTicketId);
     setSuccess(
@@ -172,7 +199,7 @@ function ReportProblem() {
             </div>
           )}
 
-          <button type="submit">
+          <button type="submit" disabled={isSubmitting}>
             Submit Report
           </button>
         </form>
