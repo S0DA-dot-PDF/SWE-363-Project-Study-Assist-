@@ -61,4 +61,61 @@ router.post("/join", protect, async (req, res) => {
   }
 });
 
+/*This lets the host or a student who already joined reopen the lobby after refreshing. A signed-in user who never joined can’t read the player list just by knowing the lobby ID.*/
+router.get("/:id", protect, async (req, res) => {
+  const { id } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(id)) {
+    return res.status(400).json({ ok: false, error: "invalid" });
+  }
+
+  const userId = String(req.user._id);
+
+  try {
+    const match = await LiveMatch.findOne({
+      _id: id,
+      $or: [{ hostId: userId }, { "players.id": userId }],
+    }).select("code title hostId status players").lean();
+
+    if (!match) {
+      return res.status(404).json({ ok: false, error: "not-found" });
+    }
+
+    return res.json({
+      ok: true,
+      viewerId: userId,
+      match: {
+        id: String(match._id),
+        code: match.code,
+        title: match.title,
+        hostId: match.hostId,
+        status: match.status,
+        players: match.players,
+      },
+    });
+  } catch (error) {
+    console.error("Could not load live match:", error.message);
+    return res.status(500).json({ ok: false, error: "server" });
+  }
+});
+
+router.delete("/:id/players/me", protect, async (req, res) => {
+  const { id } = req.params;
+
+  if (!/^[a-f0-9]{24}$/i.test(id)) {
+    return res.status(400).json({ ok: false, error: "invalid" });
+  }
+
+  try {
+    await LiveMatch.updateOne(
+      { _id: id, status: { $in: joinableStatuses } },
+      { $pull: { players: { id: String(req.user._id) } } }
+    );
+
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Could not leave live match:", error.message);
+    return res.status(500).json({ ok: false, error: "server" });
+  }
+});
+
 export default router;
