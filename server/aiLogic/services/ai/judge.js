@@ -33,6 +33,7 @@ async function judge(items, promptName, count) {
     if (!data || !Array.isArray(data.reviews)) throw new Error('Judge returned no reviews');
 
     const rejected = new Set(data.reviews.filter((r) => r && r.keep === false).map((r) => r.index));
+    const kept = items.filter((_, index) => !rejected.has(index));
 
     if (aiConfig.logUsage) {
       const reasons = data.reviews
@@ -41,7 +42,7 @@ async function judge(items, promptName, count) {
         .join(' | ');
       console.log(`[AI] ${promptName} kept ${kept.length}/${items.length}${reasons ? ` | dropped ${reasons}` : ''}`);
     }
-    
+
     // If the judge rejects everything, keep the code-checked items rather than returning nothing.
     return (kept.length > 0 ? kept : items).slice(0, count);
   } catch (err) {

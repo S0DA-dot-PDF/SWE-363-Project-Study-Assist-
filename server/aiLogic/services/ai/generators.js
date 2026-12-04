@@ -19,6 +19,12 @@ const DIFFICULTY_TO_BLOOM = {
   hard: ['apply', 'analyze'],
 };
 
+const DIFFICULTY_TO_CARD_TYPES = {
+  easy: ['definition', 'reverse', 'cloze'],
+  medium: ['why', 'example', 'definition'],
+  hard: ['example', 'compare', 'why'],
+};
+
 // Calls the generator and cleans the result. Retries once if the output is unusable.
 async function generate(promptName, values, schema, clean) {
   const prompt = loadPrompt(promptName);
@@ -91,7 +97,7 @@ async function generateMcqQuestions(sourceText, options = {}) {
  * Generates flashcards (front/back with a card type) from material text.
  * May return fewer than `count` cards if many fail the checks.
  * @param {string} sourceText
- * @param {{ count?: number, focus?: string[], note?: string }} [options]
+ * @param {{ count?: number, focus?: string[], note?: string, difficulty?: 'easy'|'medium'|'hard' }} [options]
  * @returns {Promise<{ cards: object[], coverageNote: string, promptVersion: string }>}
  */
 async function generateFlashcards(sourceText, options = {}) {
@@ -100,14 +106,24 @@ async function generateFlashcards(sourceText, options = {}) {
   const focus = checks.checkFocus(options.focus);
   const note = checks.checkNote(options.note);
   const normalizedSource = checks.normalize(material);
-
+  const difficulty = checks.checkChoice(
+    options.difficulty,
+    Object.keys(DIFFICULTY_TO_CARD_TYPES),
+    'medium',
+    'Difficulty'
+  );
+  
   const result = await generate(
     'flashcards',
     {
       material,
       note,
       count: checks.withExtra(count),
-      focus,    },
+      focus,
+      difficulty,
+      cardTypes: DIFFICULTY_TO_CARD_TYPES[difficulty].join(', '),
+      levels: DIFFICULTY_TO_BLOOM[difficulty].join(', '),
+    },
     FLASHCARD_SCHEMA,
     (data) => checks.cleanFlashcards(data, normalizedSource)
   );

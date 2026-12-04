@@ -1,6 +1,6 @@
 ---
 name: mcq
-version: 1
+version: 2
 model: generation
 thinkingLevel: LOW
 description: Generates multiple-choice questions from study material
@@ -23,7 +23,6 @@ Question rules:
 - Exactly 4 options and exactly one correct answer. correctAnswer is the index (0-3) of the correct option.
 - Wrong options are plausible: base them on common misconceptions or easily confused ideas in the material.
 - Options are similar in length and grammar. No clues to the answer, no "all of the above" or "none of the above", no negative questions.
-- explanation: why the correct answer is right and why the most tempting wrong option is wrong. Maximum 3 sentences.
 - explanation: two parts, both required. First, why the correct answer is right. Second, name the most tempting wrong option and say why it is wrong. Maximum 3 sentences.
 - knowledgeType: the knowledge type the question tests.
 - bloomLevel: the Bloom's taxonomy level of the question.

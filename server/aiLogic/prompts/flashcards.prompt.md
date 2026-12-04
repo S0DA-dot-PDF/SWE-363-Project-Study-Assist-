@@ -1,6 +1,6 @@
 ---
 name: flashcards
-version: 1
+version: 2
 model: generation
 thinkingLevel: LOW
 description: Generates study flashcards (front/back with card types) from study material
@@ -52,3 +52,5 @@ Example of a good card (different topic, do not copy it):
 
 Task: Write {{count}} flashcards.
 Knowledge types to use: {{focus}}.
+Difficulty: {{difficulty}}. Mostly use these card types: {{cardTypes}}.
+Bloom's taxonomy levels to aim for: {{levels}}.

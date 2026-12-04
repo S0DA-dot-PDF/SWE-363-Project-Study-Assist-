@@ -23,6 +23,50 @@ function logUsage(label, model, usage) {
   );
 }
 
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isBusy(err) {
+  return err instanceof ApiError && err.status === 503;
+}
+
+// The models to try, in order: the task's model, the same model once more after a short wait,
+// then each fallback model (skipping any that equal the main model).
+function modelsToTry(model) {
+  const fallbacks = aiConfig.fallbackModels.filter((name) => name !== model);
+  return [model, model, ...fallbacks];
+}
+
+// Sends the request, retrying and falling back while Gemini answers 503 (overloaded).
+async function generateWithFallback(label, model, contents, config) {
+  const attempts = modelsToTry(model);
+
+  for (let i = 0; i < attempts.length; i++) {
+    const current = attempts[i];
+    try {
+      const response = await getClient().models.generateContent({ model: current, contents, config });
+      return { response, model: current };
+    } catch (err) {
+      if (err instanceof AiServiceError) throw err;
+      if (err instanceof ApiError && err.status === 429) {
+        throw new AiServiceError('AI usage limit reached. Please try again later.', 429, 'AI_RATE_LIMITED');
+      }
+      if (!isBusy(err)) {
+        console.error(`[AI] ${label} failed:`, err.message);
+        throw new AiServiceError('The AI service is unavailable. Please try again.', 502, 'AI_UNAVAILABLE');
+      }
+
+      const next = attempts[i + 1];
+      if (!next) break;
+      console.warn(`[AI] ${label}: ${current} is busy, trying ${next === current ? 'again' : next}`);
+      if (next === current) await wait(aiConfig.busyRetryDelayMs);
+    }
+  }
+
+  throw new AiServiceError('The AI is busy right now. Please try again in a minute.', 503, 'AI_BUSY');
+}
+
 /**
  * Sends one request to Gemini and returns the parsed JSON.
  * Temperature is not set: Google recommends the default (1.0) for Gemini 3 models.

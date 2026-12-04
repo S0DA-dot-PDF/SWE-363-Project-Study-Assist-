@@ -3,9 +3,11 @@
 
 const { generateMcqQuestions, generateFlashcards } = require('./generators');
 const { startExplainChat, continueChat, TUTOR_BUTTONS } = require('./tutor');
+const { extractMaterialText } = require('./extract');
 const { AiServiceError } = require('./errors');
 
 module.exports = {
+  extractMaterialText,
   generateMcqQuestions,
   generateFlashcards,
   startExplainChat,

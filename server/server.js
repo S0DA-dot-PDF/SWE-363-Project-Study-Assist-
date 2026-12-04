@@ -11,6 +11,7 @@ import advertisementRoutes from "./routes/advertisementRoutes.js";
 import dashboardAdvertisementRoutes from "./routes/dashboardAdvertisementRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
+import aiRoutes from "./routes/aiRoutes.js";
 
 const app = express();
 
@@ -51,6 +52,8 @@ app.get("/api/health", (req, res) => {
     message: "Study Assist API is running",
   });
 });
+
+app.use("/api/ai", aiRoutes); 
 
 // Start the server
 app.listen(PORT, () => {
