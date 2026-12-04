@@ -20,8 +20,8 @@ function checkSource(sourceText) {
       'SOURCE_TOO_SHORT'
     );
   }
-  if (text.length > maxChars) {
-    throw new AiServiceError(`Material is too long (maximum ${maxChars} characters).`, 400, 'SOURCE_TOO_LONG');
+  if (text.length > maxChars) { 
+    throw new AiServiceError(`Your material is too long (maximum (maximum ${maxChars} characters, about 100 slides). Try fewer files or pages.`, 400, 'SOURCE_TOO_LONG');
   }
   return text;
 }

@@ -8,7 +8,15 @@ module.exports = {
     generation: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
     judge: process.env.GEMINI_JUDGE_MODEL || 'gemini-3.1-flash-lite',
     tutor: process.env.GEMINI_TUTOR_MODEL || 'gemini-3.1-flash-lite',
+    transcribe: process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.1-flash-lite',
   },
+
+  // Tried in order when a model is overloaded (503), e.g. "gemini-3.5-flash-lite,gemini-3.5-flash"
+  fallbackModels: (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean),
+  busyRetryDelayMs: 3000,
 
   // Tutor chat
   chat: {
@@ -21,7 +29,15 @@ module.exports = {
   logUsage: process.env.AI_LOG_USAGE !== 'off',
 
   // Material text sent for generation (characters)
+ // ~150,000 characters is roughly a 100-slide deck or 40-50 pages of dense text
   source: { minChars: 200, maxChars: 30000 },
+
+   // Reading uploaded files (services/ai/extract.js)
+  extraction: {
+    // A PDF page with fewer characters than this on average is treated as scanned,
+    // and the PDF is read by Gemini instead
+    scannedCharsPerPage: 50,
+  },
 
   // How many items a user can ask for in one request
   limits: {

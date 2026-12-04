@@ -8,11 +8,14 @@
 const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT_PER_USER) || 30;
 const usage = new Map(); // userId -> { day, count }
 
-module.exports = (req, res, next) => {
-  if (!req.user || !req.user.id) {
-    return res.status(401).json({ success: false, code: 'NOT_LOGGED_IN', message: 'Please log in.' });
+export const aiRateLimit = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: "Authentication required." });
   }
 
+
+  
+  const userId = String(req.user._id);
   const today = new Date().toISOString().slice(0, 10);
   const entry = usage.get(req.user.id);
   const record = entry && entry.day === today ? entry : { day: today, count: 0 };
