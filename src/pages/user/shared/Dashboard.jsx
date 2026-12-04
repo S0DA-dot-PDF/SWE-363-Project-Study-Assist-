@@ -18,7 +18,6 @@ import {
 
 import { useEffect, useState } from "react";
 import { getLibrariesForUser } from "../../data";
-import { mockFlashcardCards, mockFlashcardSets } from "../../data/mockContent";
 import NotificationBell from "./NotificationBell.jsx";
 
 function Dashboard({ activeAdvertisement }) {
@@ -106,11 +105,6 @@ const displayedAd = publishedAd ?? activeAdvertisement;
   //Identify the user's role
   const isStudent = currentUser.role === "student";
   const isEducator = currentUser.role === "educator";
-  const ownedLibrary = libraries.find((library) => library.isOwner);
-  const createFlashcardsPath = ownedLibrary
-    ? `/libraries/${ownedLibrary.id}/flashcards/create`
-    : "/libraries/create";
-  const demoFlashcardSet = mockFlashcardSets[0];
 
   return (
     <main className="dashboard-page">
@@ -177,28 +171,16 @@ const displayedAd = publishedAd ?? activeAdvertisement;
               <p>Participate in an educational match.</p>
             </Link>
 
-            <Link to={createFlashcardsPath} className="dashboard-card">
+            <Link to="/libraries" className="dashboard-card">
               <Layers className="dashboard-icon" size={32} />
               <h2>Create Flashcards</h2>
-              <p>
-                {ownedLibrary
-                  ? `Create a flashcard set for ${ownedLibrary.name}.`
-                  : "Create a library to start making flashcards."}
-              </p>
+              <p>Generate flashcards for your study materials.</p>
             </Link>
 
-            <Link
-              to={`/flashcards/${demoFlashcardSet.id}/study`}
-              state={{
-                title: demoFlashcardSet.title,
-                cards: mockFlashcardCards.slice(0, demoFlashcardSet.cardCount),
-                libraryId: demoFlashcardSet.libraryId,
-              }}
-              className="dashboard-card"
-            >
+            <Link to="/my-flashcards" className="dashboard-card">
               <Play className="dashboard-icon" size={32} />
               <h2>Play Flashcards</h2>
-              <p>Start studying {demoFlashcardSet.title}.</p>
+              <p>Study flashcards from your libraries.</p>
             </Link>
 
             <Link to="/summaries" className="dashboard-card ai-study-card">
