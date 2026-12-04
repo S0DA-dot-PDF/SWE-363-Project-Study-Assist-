@@ -40,6 +40,10 @@ router.put("/:id/questions", saveQuestions);
 // Add the AI-generated questions the user kept
 router.post("/:id/questions/ai", addAiQuestions);
 
+// Publish (only when the quiz passes every check) and unpublish (back to draft)
+router.post("/:id/publish", publishQuiz);
+router.post("/:id/unpublish", unpublishQuiz);
+
 // ----------------------------------------------------------------------
 // Single-question routes: kept for later, in case a page needs to save
 // one change at a time. The controller functions already exist and are tested;

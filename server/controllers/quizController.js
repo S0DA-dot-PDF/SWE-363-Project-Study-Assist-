@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Quiz from "../models/Quiz.js";
 import QuizAttempt from "../models/QuizAttempt.js";
 import validateQuizQuestion from "../utils/validateQuizQuestion.js";
+import validateQuizForPublish from "../utils/validateQuizForPublish.js";
 
 const MAX_QUESTIONS = 100;
 const MAX_AI_QUESTIONS_AT_ONCE = 30;
@@ -563,5 +564,83 @@ export const deleteQuiz = async (req, res) => {
     return res.json({ success: true, deleted: true, message: "Quiz deleted." });
   } catch (error) {
     return handleError(res, error, "Unable to delete the quiz");
+  }
+};
+
+
+// ========================================
+// POST /api/quizzes/:id/publish
+// Publish a draft so students in the library can play it.
+// Only the owner, and only when every validity check passes.
+// ========================================
+export const publishQuiz = async (req, res) => {
+  try {
+    const quiz = await findOwnedQuiz(req, res);
+    if (!quiz) return;
+
+    if (quiz.status === "archived") {
+      return res.status(409).json({ success: false, message: "Archived quizzes cannot be published." });
+    }
+
+    if (quiz.status === "published") {
+      return res.json({
+        success: true,
+        message: "Quiz is already published.",
+        quiz: formatQuiz(quiz, { includeQuestions: true, includeAnswers: true }),
+      });
+    }
+
+    const error = validateQuizForPublish(quiz);
+    if (error) {
+      return res.status(400).json({ success: false, message: error });
+    }
+
+    quiz.status = "published";
+    quiz.publishedAt = new Date();
+    await quiz.save();
+
+    return res.json({
+      success: true,
+      message: "Quiz published.",
+      quiz: formatQuiz(quiz, { includeQuestions: true, includeAnswers: true }),
+    });
+  } catch (error) {
+    return handleError(res, error, "Unable to publish the quiz");
+  }
+};
+
+// ========================================
+// POST /api/quizzes/:id/unpublish
+// Move a published quiz back to draft so it can be edited.
+// Students can no longer start it. Recorded results are not touched.
+// ========================================
+export const unpublishQuiz = async (req, res) => {
+  try {
+    const quiz = await findOwnedQuiz(req, res);
+    if (!quiz) return;
+
+    if (quiz.status === "archived") {
+      return res.status(409).json({ success: false, message: "Archived quizzes cannot be changed." });
+    }
+
+    if (quiz.status === "draft") {
+      return res.json({
+        success: true,
+        message: "Quiz is already a draft.",
+        quiz: formatQuiz(quiz, { includeQuestions: true, includeAnswers: true }),
+      });
+    }
+
+    quiz.status = "draft";
+    quiz.publishedAt = null;
+    await quiz.save();
+
+    return res.json({
+      success: true,
+      message: "Quiz unpublished. Existing results are kept.",
+      quiz: formatQuiz(quiz, { includeQuestions: true, includeAnswers: true }),
+    });
+  } catch (error) {
+    return handleError(res, error, "Unable to unpublish the quiz");
   }
 };
