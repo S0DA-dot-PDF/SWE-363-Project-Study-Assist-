@@ -3,6 +3,7 @@
 
 const aiConfig = require('../../config/ai');
 const { AiServiceError, badOutput } = require('./errors');
+const { KNOWLEDGE_TYPES, BLOOM_LEVELS, CARD_TYPES } = require('./schemas');
 const { estimateTimeLimit } = require('./timing');
 // ---------- Input checks ----------
 
