@@ -46,7 +46,7 @@ useEffect(() => {
 }, [currentUser?.id]);
 
 const [publishedAd, setPublishedAd] = useState(null);
-const [isAdLoading, setIsAdLoading] = useState(true);
+const [isAdLoading, setIsAdLoading] = useState(false);
 useEffect(() => {
   const token = localStorage.getItem("accessToken");
   if (!token) {
@@ -69,7 +69,7 @@ useEffect(() => {
 
       const { advertisement } = await response.json();
       if (!advertisement) return;
-
+      setIsAdLoading(true);
       const media = await fetch(`${apiOrigin}${advertisement.url}`, options);
       if (!media.ok) throw new Error(`Ad image returned ${media.status}`);
 
@@ -112,10 +112,6 @@ const displayedAd = publishedAd ?? activeAdvertisement;
     : "/libraries/create";
   const demoFlashcardSet = mockFlashcardSets[0];
 
-  if (isAdLoading) {
-    return <p role="status">Loading dashboard…</p>;
-  }
-
   return (
     <main className="dashboard-page">
       <section className="dashboard-header">
@@ -134,6 +130,11 @@ const displayedAd = publishedAd ?? activeAdvertisement;
            </Link>
         </div>
       </section>
+      {isAdLoading && !displayedAd && (
+        <div className="dashboard-ad-skeleton" role="status">
+          <span className="visually-hidden">Loading advertisement…</span>
+        </div>
+      )}
     {displayedAd?.url && displayedAd?.type && (
       <div className="dashboard-ad">
         <img src={displayedAd.url} alt={displayedAd.title || "Advertisement"} />

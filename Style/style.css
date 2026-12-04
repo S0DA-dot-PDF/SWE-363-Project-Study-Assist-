@@ -3064,4 +3064,21 @@ body {
   padding: 0.5rem 0;
   border-top: 1px solid #e5e7eb;
 }
+.dashboard-ad-skeleton {
+  width: min(100%, 640px);
+  height: 110px;
+  margin: 1rem auto;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #edf0f4 25%, #f8fafc 50%, #edf0f4 75%);
+  background-size: 200% 100%;
+  animation: ad-shimmer 1.4s linear infinite;
+}
 
+@keyframes ad-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-ad-skeleton { animation: none; }
+}
