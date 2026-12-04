@@ -30,7 +30,7 @@ module.exports = {
 
   // Material text sent for generation (characters)
  // ~150,000 characters is roughly a 100-slide deck or 40-50 pages of dense text
-  source: { minChars: 200, maxChars: 30000 },
+  source: { minChars: 200, maxChars: 150000 },
 
    // Reading uploaded files (services/ai/extract.js)
   extraction: {

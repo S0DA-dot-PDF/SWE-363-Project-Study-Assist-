@@ -21,7 +21,7 @@ function checkSource(sourceText) {
     );
   }
   if (text.length > maxChars) { 
-    throw new AiServiceError(`Your material is too long (maximum (maximum ${maxChars} characters, about 100 slides). Try fewer files or pages.`, 400, 'SOURCE_TOO_LONG');
+    throw new AiServiceError(`Your material is too long (maximum ${maxChars} characters, about 100 slides). Try fewer files or pages.`, 400, 'SOURCE_TOO_LONG');
   }
   return text;
 }
