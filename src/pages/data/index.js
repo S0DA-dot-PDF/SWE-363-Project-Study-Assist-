@@ -349,6 +349,66 @@ export function removeAdvertisement(id) {
   return adminRequest(`/advertisements/${id}`, { method: "DELETE" });
 }
 
+export async function getSupportTickets(signal) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
+
+  const origin = import.meta.env.VITE_API_ORIGIN || "http://localhost:5001";
+  const response = await fetch(`${origin}/api/tickets`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to load support tickets.");
+  }
+
+  return data.tickets;
+}
+
+export async function runSupportTicketAction(id, action) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
+
+  const origin = import.meta.env.VITE_API_ORIGIN || "http://localhost:5001";
+  const path = `/api/tickets/${encodeURIComponent(id)}`;
+  const deleting = action === "delete";
+
+  const response = await fetch(
+    `${origin}${path}${deleting ? "" : "/send-to-developer"}`,
+    {
+      method: deleting ? "DELETE" : "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Unable to update the ticket.");
+}
+
+export async function submitSupportTicket({ category, subject, description }) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
+
+  const origin = import.meta.env.VITE_API_ORIGIN || "http://localhost:5001";
+  const response = await fetch(`${origin}/api/tickets`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ category, subject, description }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to submit the ticket.");
+  }
+
+  return data;
+}
+
 const mapUser = (user) => ({
   id: user._id || user.id,
   name: user.fullName,
