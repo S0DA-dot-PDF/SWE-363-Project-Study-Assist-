@@ -4,7 +4,7 @@ const CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const CODE_LENGTH = 8;
 
 // Generate a secure random alphanumeric joining code
-const generateJoinCode = () => {
+const generateLibraryJoinCode = () => {
   let code = "";
 
   for (let i = 0; i < CODE_LENGTH; i++) {
@@ -15,4 +15,4 @@ const generateJoinCode = () => {
   return code;
 };
 
-export default generateJoinCode;
+export default generateLibraryJoinCode;

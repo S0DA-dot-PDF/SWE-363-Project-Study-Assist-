@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import Library from "../models/Library.js";
-import generateJoinCode from "../utils/generateJoinCode.js";
+import generateLibraryJoinCode from "../utils/generateLibraryJoinCode.js";
 
 const MAX_CODE_ATTEMPTS = 5;
 
@@ -90,7 +90,7 @@ export const createLibrary = async (req, res) => {
           courseCode: cleanCourseCode,
           description: cleanDescription,
           ownerId,
-          joinCode: generateJoinCode(),
+          joinCode: generateLibraryJoinCode(),
         });
 
         return res.status(201).json({
@@ -620,7 +620,7 @@ export const regenerateLibraryJoinCode = async (req, res) => {
       attempt < MAX_CODE_ATTEMPTS;
       attempt++
     ) {
-      const newCode = generateJoinCode();
+      const newCode = generateLibraryJoinCode();
 
       // The new code must differ from the current code
       if (newCode === currentCode) {
