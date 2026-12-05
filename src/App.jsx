@@ -16,7 +16,7 @@ import CreateLibrary from "./pages/user/library/CreateLibrary";
 import LibraryDetails from "./pages/user/library/LibraryDetails";
 import UploadMaterial from "./pages/user/library/UploadMaterial";
 import CreateMenu from "./pages/user/library/CreateMenu";
-import AISummaries from "./pages/user/student/AISummaries";
+import TutorChat from "./pages/user/quiz/TutorChat";
 import QuestionEditor from "./pages/user/quiz/QuestionEditor";
 import QuizAnalytics from "./pages/user/educator/QuizAnalytics";
 import SupportTickets from "./pages/admin/SupportTickets.jsx";
@@ -180,7 +180,7 @@ function App() {
           path="/libraries/:id/create"
           element={<ProtectedRoute><CreateMenu /></ProtectedRoute>}
         />
-        <Route path="/summaries" element={<AISummaries />} />
+        <Route path="/tutor/:chatId" element={<ProtectedRoute><TutorChat /></ProtectedRoute>} />
         <Route path="/libraries/:id/flashcards/create" element={<ProtectedRoute><CreateFlashcards /></ProtectedRoute>} />
         <Route path="/libraries/:id/flashcards/generating" element={<ProtectedRoute><GeneratingFlashcards /></ProtectedRoute>} />
         <Route path="/flashcards/:id/study" element={<ProtectedRoute><StudyFlashcards /></ProtectedRoute>} />
