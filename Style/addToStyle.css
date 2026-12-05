@@ -595,3 +595,122 @@
     animation: none;
   }
 }
+
+/* FC-04 Study: bigger card and text on large screens */
+.fc-study-title {
+  font-size: clamp(22px, 2vw, 32px);
+}
+
+.fc-study-card,
+.fc-side {
+  height: clamp(340px, 58vh, 620px);
+}
+
+.fc-study-card {
+  width: min(960px, 100%);
+}
+
+.fc-face-label {
+  font-size: clamp(13px, 1.1vw, 17px);
+}
+
+.fc-face-text {
+  font-size: clamp(28px, 4.2vw, 64px);
+}
+
+.fc-face-back .fc-face-text {
+  font-size: clamp(22px, 2.8vw, 40px);
+}
+
+.fc-side,
+.fc-study-hint {
+  font-size: clamp(15px, 1.3vw, 20px);
+}
+
+/* Feedback after marking a card: stars for right, ?? for wrong */
+.fc-study-area {
+  position: relative;
+}
+
+.fc-burst {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.fc-star {
+  position: absolute;
+  color: var(--kfupm-stone);
+  font-size: clamp(28px, 4vw, 52px);
+  animation: fc-star-fly 0.9s ease-out both;
+}
+
+.fc-star-main {
+  font-size: clamp(110px, 14vw, 200px);
+  animation: fc-pop 0.9s ease both;
+}
+
+.fc-question-marks {
+  color: var(--color-danger);
+  font-size: clamp(110px, 14vw, 200px);
+  font-weight: 800;
+  animation: fc-wobble 0.9s ease both;
+}
+
+:root[data-theme="night"] .fc-star {
+  color: var(--kfupm-gold);
+}
+
+@keyframes fc-star-fly {
+  0% { opacity: 0; transform: rotate(var(--angle)) translateY(0) scale(0.3); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(-240px) scale(1); }
+}
+
+@keyframes fc-pop {
+  0% { opacity: 0; transform: scale(0); }
+  35% { opacity: 1; transform: scale(1.15); }
+  60% { transform: scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes fc-wobble {
+  0% { opacity: 0; transform: scale(0) rotate(0); }
+  25% { opacity: 1; transform: scale(1.1) rotate(-12deg); }
+  45% { transform: scale(1) rotate(10deg); }
+  65% { transform: rotate(-6deg); }
+  85% { opacity: 1; transform: rotate(0); }
+  100% { opacity: 0; }
+}
+
+@keyframes fc-fade {
+  0%, 100% { opacity: 0; }
+  20%, 80% { opacity: 1; }
+}
+
+@media (max-width: 700px) {
+  .fc-study-card,
+  .fc-side {
+    height: clamp(300px, 50vh, 460px);
+  }
+
+  .fc-side {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-star {
+    display: none;
+  }
+
+  .fc-star-main,
+  .fc-question-marks {
+    animation: fc-fade 0.9s ease both;
+  }
+}
