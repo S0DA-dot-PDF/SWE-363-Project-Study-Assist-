@@ -21,7 +21,7 @@ This project is developed as part of SWE 363 – Web Engineering at King Fahd Un
 
 ## 2. Main Features
 
-The following features describe the overall project scope. Some features are connected to the back-end, while other project components may still use mock data or simulated functionality during development.
+The following features describe the Phase 5 application, organized by user role. Some features are connected to the back-end.
 
 ### Student Features
 
@@ -70,6 +70,8 @@ The following features describe the overall project scope. Some features are con
 - Secure logout.
 - Form validation and feedback messages.
 - Navigation between application features.
+- In-app notifications for published quizzes, comments and replies, support-ticket updates, and role changes.
+- Email notifications when an account is suspended or reactivated.
 
 ## 3. Technologies Used
 
@@ -125,7 +127,7 @@ npm install
 
 ### Environment Variables
 
-Create a `.env` file in the project root using `.env.example` as a reference.
+Create a `.env` file in the project root using [`.env.example`](.env.example) as the reference. Use the documented development values for MongoDB, authentication, and email. Configure the AI provider settings listed in `.env.example` if you want to test AI-assisted features.
 
 The back-end uses environment variables including:
 
@@ -176,6 +178,15 @@ Open the local URL displayed by Vite, typically:
 ```text
 http://localhost:5173
 ```
+### Check the Back End
+
+With the Express server running, open `http://localhost:5001/api/health`, or run:
+
+```bash
+curl http://localhost:5001/api/health
+```
+
+The API should return a successful health response. Also check the server terminal for the MongoDB connection confirmation.
 
 ### Build for Production
 
@@ -285,6 +296,14 @@ server/
 6. Change user roles where appropriate.
 7. Suspend or reactivate user accounts.
 8. Delete test or unwanted user accounts where appropriate.
+
+### Verify Phase 5 Locally
+
+1. **Library and quiz:** As an educator, create a library and publish a quiz. As a student, join the library, take the quiz, and verify that the result is saved.
+2. **Comments and notifications:** Post a comment as the student. Check the educator’s notification bell, reply as the educator, then check the student’s bell.
+3. **Live Match:** Host a match from a published quiz as the educator. In a separate browser session, join as the student using the six-digit code. Finish the match and verify the student’s score and rank and the educator’s results and vote counts.
+4. **Support tickets:** Submit a ticket as the student. As an administrator, confirm it appears in Support Tickets and test forwarding or deleting it.
+5. **Advertisements:** Publish a test image as an administrator. Confirm it appears on the student and educator dashboards after refresh.
 
 ## 7. Test Accounts
 
