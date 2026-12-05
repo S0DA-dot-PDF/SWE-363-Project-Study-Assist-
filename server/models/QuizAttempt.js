@@ -15,6 +15,7 @@ const answerSchema = new mongoose.Schema(
     question: { type: String, default: "" },
     options: { type: [String], default: [] },
     correctAnswer: { type: Number, default: null },
+    explanation: { type: String, default: "" },
     isCorrect: { type: Boolean, default: false },
     pointsEarned: { type: Number, default: 0 },
     pointsPossible: { type: Number, default: 0 },
