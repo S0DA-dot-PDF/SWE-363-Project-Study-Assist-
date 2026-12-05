@@ -8,6 +8,7 @@ import {
   joinLibrary,
   regenerateLibraryJoinCode,
   getLibraryMembers,
+  deleteLibrary,
 } from "../controllers/libraryController.js";
 
 import {
@@ -63,6 +64,14 @@ router.patch(
   protect,
   authorizeRoles("student", "educator"),
   updateLibrary
+);
+
+// Delete a library (owner only)
+router.delete(
+  "/:id",
+  protect,
+  authorizeRoles("student", "educator"),
+  deleteLibrary
 );
 
 // Join a library (students only)

@@ -358,12 +358,16 @@ export async function updateLibrary(id, userId, updates) {
   }
 }
 
-// Library deletion will be enabled after dependent
-// content models and deletion rules are finalized.
+// Delete a library and its associated content (owner only)
 export async function deleteLibrary(id) {
-  throw new Error(
-    "Library deletion is not available yet."
+  const data = await libraryRequest(
+    `/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
   );
+
+  return data;
 }
 
 // LIB-04
