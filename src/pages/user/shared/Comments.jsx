@@ -1,107 +1,225 @@
-// SHR-03
-import { useState } from "react";
+
+ // SHR-03
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+import {
+  getEligibleQuizzes,
+  getComments,
+  createComment,
+  replyToComment,
+  resolveComment,
+} from "../../data";
+
+const MAX_TEXT_LENGTH = 1000;
+
 function Comments() {
-     //Get the currently logged-in user from localStorage
-  const currentUser = JSON.parse(localStorage.getItem("currentUser"));
+  const currentUser = JSON.parse(
+    localStorage.getItem("currentUser")
+  );
 
-  //Experimental data prior to database connection
-  const [comments, setComments] = useState([
-    {
-      id: 1,
-      author: "Student One",
-      text: "I do not understand this question.",
-      quiz: "Networking Quiz",
-      question: "Question 1",
-      isResolved: false,
-      reply: "",
-    },
-  ]);
+  const isStudent = currentUser?.role === "student";
+  const isEducator = currentUser?.role === "educator";
 
-  //Store form inputs and filter selection
+  // Persistent data retrieved from the backend
+  const [comments, setComments] = useState([]);
+  const [quizzes, setQuizzes] = useState([]);
+
+  // Form inputs and filters
   const [selectedQuiz, setSelectedQuiz] = useState("");
   const [selectedQuestion, setSelectedQuestion] = useState("");
   const [newComment, setNewComment] = useState("");
   const [filter, setFilter] = useState("all");
-  const [error, setError] = useState("");
-  //Store the educator's reply for each comment
   const [replyText, setReplyText] = useState({});
 
-  //Handle submitting a new student comment
-  const handlePostComment = (event) => {
-    event.preventDefault();
-    setError("");
+  // Loading, error and submission states
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [busy, setBusy] = useState(false);
 
-    if (!selectedQuiz || !selectedQuestion || newComment.trim() === "") {
-      setError("Please select a quiz, select a question, and write a comment.");
+  // Retrieve comments and eligible quizzes
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+
+    try {
+      const [commentData, quizData] = await Promise.all([
+        getComments(),
+        isStudent ? getEligibleQuizzes() : Promise.resolve([]),
+      ]);
+
+      setComments(commentData);
+      setQuizzes(quizData);
+    } catch (err) {
+      setLoadError(
+        err.message || "Unable to load comments."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [isStudent]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Questions from the selected quiz's latest submitted attempt
+  const activeQuiz = quizzes.find(
+    (quiz) => String(quiz.id) === selectedQuiz
+  );
+
+  const questions = activeQuiz?.questions || [];
+
+  // Reset the selected question when changing quizzes
+  const handleQuizChange = (event) => {
+    setSelectedQuiz(event.target.value);
+    setSelectedQuestion("");
+    setError("");
+    setSuccess("");
+  };
+
+  // Submit a student comment
+  const handlePostComment = async (event) => {
+    event.preventDefault();
+
+    if (busy) return;
+
+    setError("");
+    setSuccess("");
+
+    const text = newComment.trim();
+
+    if (!activeQuiz || !selectedQuestion || !text) {
+      setError(
+        "Please select a quiz, select a question, and write a comment."
+      );
       return;
     }
 
-    //Create a new comment using the current user's information
-    const comment = {
-      id: Date.now(),
-      author: currentUser.name,
-      text: newComment,
-      quiz: selectedQuiz,
-      question: selectedQuestion,
-      isResolved: false,
-      reply: "",
-    };
-
-    //Create a new comment using the current user's information
-    setComments([...comments, comment]);
-
-    //Clear the form after successful submission
-    setSelectedQuiz("");
-    setSelectedQuestion("");
-    setNewComment("");
-  };
-
-  //Submit the educator's reply to the student
-const handleReply = (commentId) => {
-    const reply = replyText[commentId]?.trim();
-
-    //Prevent submitting an empty reply
-    if (!reply) {
-        return;
+    if (text.length > MAX_TEXT_LENGTH) {
+      setError("Comment cannot exceed 1000 characters.");
+      return;
     }
 
-    //Update the reply of the selected comment
-    setComments(
-        comments.map((comment) =>
-        comment.id === commentId
-            ? {
-                ...comment,
-                reply: reply,
-            }
-            : comment
+    setBusy(true);
+
+    try {
+      const comment = await createComment({
+        quizId: activeQuiz.id,
+        attemptId: activeQuiz.attemptId,
+        questionId:
+          selectedQuestion === "free"
+            ? null
+            : selectedQuestion,
+        text,
+      });
+
+      setComments((previous) => [comment, ...previous]);
+
+      // Clear the form only after successful submission
+      setSelectedQuiz("");
+      setSelectedQuestion("");
+      setNewComment("");
+
+      setSuccess("Comment posted successfully.");
+    } catch (err) {
+      setError(
+        err.message || "Unable to post the comment."
+      );
+
+      // Refresh eligible attempts if the selected attempt changed
+      if (err.status === 409) {
+        setSelectedQuiz("");
+        setSelectedQuestion("");
+        await load();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Submit the educator's reply
+  const handleReply = async (commentId) => {
+    if (busy) return;
+
+    setError("");
+    setSuccess("");
+
+    const text = replyText[commentId]?.trim();
+
+    if (!text) {
+      setError("Please write a reply.");
+      return;
+    }
+
+    if (text.length > MAX_TEXT_LENGTH) {
+      setError("Reply cannot exceed 1000 characters.");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const updated = await replyToComment(
+        commentId,
+        text
+      );
+
+      setComments((previous) =>
+        previous.map((comment) =>
+          comment.id === commentId ? updated : comment
         )
-    );
+      );
 
-    setReplyText({
-        ...replyText,
+      setReplyText((previous) => ({
+        ...previous,
         [commentId]: "",
-    });
-    };
+      }));
 
-    //Mark a comment as resolved
-  const handleMarkResolved = (commentId) => {
-    setComments(
-      comments.map((comment) =>
-        comment.id === commentId
-          ? { ...comment, isResolved: true }
-          : comment
-      )
-    );
+      setSuccess("Reply submitted successfully.");
+    } catch (err) {
+      setError(
+        err.message || "Unable to submit the reply."
+      );
+
+      if (err.status === 409) {
+        await load();
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
-  //Flag a comment for review
-  const handleFlag = () => {
-    alert("Comment flagged for review.");
+  // Mark a comment as resolved
+  const handleMarkResolved = async (commentId) => {
+    if (busy) return;
+
+    setError("");
+    setSuccess("");
+    setBusy(true);
+
+    try {
+      const updated = await resolveComment(commentId);
+
+      setComments((previous) =>
+        previous.map((comment) =>
+          comment.id === commentId ? updated : comment
+        )
+      );
+
+      setSuccess("Comment marked as resolved.");
+    } catch (err) {
+      setError(
+        err.message || "Unable to resolve the comment."
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
-  //Filter comments based on their status
+  // Preserve the existing comment filters
   const filteredComments = comments.filter((comment) => {
     if (filter === "unanswered") {
       return !comment.reply;
@@ -120,162 +238,255 @@ const handleReply = (commentId) => {
         <div className="comments-header">
           <div>
             <h1>Comments</h1>
+
             <p>
-            {currentUser.role === "student"
-                ? "Ask questions about quizzes and games."
+              {isStudent
+                ? "Ask questions about quizzes."
                 : "Review student questions and provide helpful replies."}
             </p>
           </div>
 
-          <Link to="/dashboard" className="secondary-button">
+          <Link
+            to="/dashboard"
+            className="secondary-button"
+          >
             Back to Dashboard
           </Link>
         </div>
 
-        {currentUser.role === "student" && (
-          <form className="comment-form" onSubmit={handlePostComment}>
-            <label htmlFor="quiz-select">Choose a quiz or game</label>
+        {loading ? (
+          <p role="status">Loading comments...</p>
+        ) : loadError ? (
+          <div role="alert">
+            <p className="error-message">{loadError}</p>
 
-            <select
-              id="quiz-select"
-              value={selectedQuiz}
-              onChange={(event) => setSelectedQuiz(event.target.value)}
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={load}
             >
-              <option value="">Select a quiz or game</option>
-              <option value="Networking Quiz">Networking Quiz</option>
-              <option value="Database Quiz">Database Quiz</option>
-              <option value="Live Educational Game">
-                Live Educational Game
-              </option>
-            </select>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <>
+            {error && (
+              <p className="error-message" role="alert">
+                {error}
+              </p>
+            )}
 
-            <label htmlFor="question-select">Choose a question</label>
+            {success && (
+              <p className="success-message" role="status">
+                {success}
+              </p>
+            )}
 
-            <select
-              id="question-select"
-              value={selectedQuestion}
-              onChange={(event) => setSelectedQuestion(event.target.value)}
-            >
-              <option value="">Select a question</option>
-              <option value="Question 1">Question 1</option>
-              <option value="Question 2">Question 2</option>
-              <option value="Question 3">Question 3</option>
-              <option value="Free Question">Free Question</option>
-            </select>
-
-            <label htmlFor="new-comment">Write a comment</label>
-
-            <textarea
-              id="new-comment"
-              placeholder="Write your question or comment..."
-              value={newComment}
-              onChange={(event) => setNewComment(event.target.value)}
-            />
-
-            {error && <p className="error-message">{error}</p>}
-
-            <button type="submit">Post Comment</button>
-          </form>
-        )}
-
-        <div className="comments-filter">
-          <label htmlFor="comment-filter">Filter comments</label>
-
-          <select
-            id="comment-filter"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            <option value="all">All Comments</option>
-            <option value="unanswered">Unanswered</option>
-            <option value="resolved">Resolved</option>
-          </select>
-        </div>
-
-        <section className="comments-list">
-          {filteredComments.length === 0 ? (
-            <p className="empty-comments">No comments yet.</p>
-          ) : (
-            filteredComments.map((comment) => (
-              <article className="comment-item" key={comment.id}>
-                <div className="comment-item-header">
-                  <strong>{comment.author}</strong>
-
-                  <span
-                    className={
-                      comment.isResolved ? "resolved" : "unresolved"
-                    }
+            {isStudent && (
+              <>
+                {quizzes.length === 0 ? (
+                  <p className="empty-comments">
+                    Complete an educator-owned quiz before
+                    posting a comment.
+                  </p>
+                ) : (
+                  <form
+                    className="comment-form"
+                    onSubmit={handlePostComment}
                   >
-                    {comment.isResolved ? "Resolved" : "Unresolved"}
-                  </span>
-                </div>
+                    <label htmlFor="quiz-select">
+                      Choose a quiz
+                    </label>
 
-                <p className="comment-text">{comment.text}</p>
+                    <select
+                      id="quiz-select"
+                      value={selectedQuiz}
+                      onChange={handleQuizChange}
+                      disabled={busy}
+                    >
+                      <option value="">Select a quiz</option>
 
-                <p className="comment-details">
-                  {comment.quiz} — {comment.question}
-                </p>
+                      {quizzes.map((quiz) => (
+                        <option
+                          key={quiz.id}
+                          value={String(quiz.id)}
+                        >
+                          {quiz.title}
+                        </option>
+                      ))}
+                    </select>
 
-                {comment.reply && (
-                  <div className="comment-reply">
-                    <strong>Educator Reply:</strong>
-                    <p>{comment.reply}</p>
-                  </div>
+                    <label htmlFor="question-select">
+                      Choose a question
+                    </label>
+
+                    <select
+                      id="question-select"
+                      value={selectedQuestion}
+                      onChange={(event) =>
+                        setSelectedQuestion(event.target.value)
+                      }
+                      disabled={!activeQuiz || busy}
+                    >
+                      <option value="">
+                        Select a question
+                      </option>
+
+                      {questions.map((question, index) => (
+                        <option
+                          key={question.id}
+                          value={String(question.id)}
+                        >
+                          {`Question ${index + 1}: ${question.question}`}
+                        </option>
+                      ))}
+
+                      <option value="free">
+                        Free Question
+                      </option>
+                    </select>
+
+                    <label htmlFor="new-comment">
+                      Write a comment
+                    </label>
+
+                    <textarea
+                      id="new-comment"
+                      placeholder="Write your question or comment..."
+                      value={newComment}
+                      onChange={(event) =>
+                        setNewComment(event.target.value)
+                      }
+                      maxLength={MAX_TEXT_LENGTH}
+                      disabled={busy}
+                    />
+
+                    <button type="submit" disabled={busy}>
+                      {busy ? "Posting..." : "Post Comment"}
+                    </button>
+                  </form>
                 )}
+              </>
+            )}
 
-                <div className="comment-actions">
-                    {(currentUser.role === "educator" ||
-                      currentUser.role === "admin") && (
-                        <>
+            <div className="comments-filter">
+              <label htmlFor="comment-filter">
+                Filter comments
+              </label>
+
+              <select
+                id="comment-filter"
+                value={filter}
+                onChange={(event) =>
+                  setFilter(event.target.value)
+                }
+              >
+                <option value="all">All Comments</option>
+                <option value="unanswered">Unanswered</option>
+                <option value="resolved">Resolved</option>
+              </select>
+            </div>
+
+            <section className="comments-list">
+              {filteredComments.length === 0 ? (
+                <p className="empty-comments">
+                  No comments yet.
+                </p>
+              ) : (
+                filteredComments.map((comment) => (
+                  <article
+                    className="comment-item"
+                    key={comment.id}
+                  >
+                    <div className="comment-item-header">
+                      <strong>{comment.author}</strong>
+
+                      <span
+                        className={
+                          comment.isResolved
+                            ? "resolved"
+                            : "unresolved"
+                        }
+                      >
+                        {comment.isResolved
+                          ? "Resolved"
+                          : "Unresolved"}
+                      </span>
+                    </div>
+
+                    <p className="comment-text">
+                      {comment.text}
+                    </p>
+
+                    <p className="comment-details">
+                      {comment.quiz} — {comment.question}
+                    </p>
+
+                    {comment.reply && (
+                      <div className="comment-reply">
+                        <strong>Educator Reply:</strong>
+                        <p>{comment.reply}</p>
+                      </div>
+                    )}
+
+                    {isEducator && (
+                      <div className="comment-actions">
                         {!comment.reply && (
-                        <form
+                          <form
                             className="reply-form"
                             onSubmit={(event) => {
-                            event.preventDefault();
-                            handleReply(comment.id);
+                              event.preventDefault();
+                              handleReply(comment.id);
                             }}
-                        >
-                            <label htmlFor={`reply-${comment.id}`}>
-                            Write a reply
+                          >
+                            <label
+                              htmlFor={`reply-${comment.id}`}
+                            >
+                              Write a reply
                             </label>
 
                             <textarea
-                            id={`reply-${comment.id}`}
-                            placeholder="Write your reply to the student..."
-                            value={replyText[comment.id] || ""}
-                            onChange={(event) =>
-                                setReplyText({
-                                ...replyText,
-                                [comment.id]: event.target.value,
-                                })
-                            }
+                              id={`reply-${comment.id}`}
+                              placeholder="Write your reply to the student..."
+                              value={replyText[comment.id] || ""}
+                              onChange={(event) =>
+                                setReplyText((previous) => ({
+                                  ...previous,
+                                  [comment.id]: event.target.value,
+                                }))
+                              }
+                              maxLength={MAX_TEXT_LENGTH}
+                              disabled={busy}
                             />
 
-                            <button type="submit">Reply</button>
-                        </form>
+                            <button
+                              type="submit"
+                              disabled={busy}
+                            >
+                              Reply
+                            </button>
+                          </form>
                         )}
 
                         {!comment.isResolved && (
-                            <button
+                          <button
                             type="button"
-                            onClick={() => handleMarkResolved(comment.id)}
-                            >
+                            onClick={() =>
+                              handleMarkResolved(comment.id)
+                            }
+                            disabled={busy}
+                          >
                             Mark Resolved
-                            </button>
+                          </button>
                         )}
-                        </>
+                      </div>
                     )}
-
-                    {currentUser.role === "student" && (
-                        <button type="button" onClick={handleFlag}>
-                        Flag
-                        </button>
-                    )}
-                </div>
-              </article>
-            ))
-          )}
-        </section>
+                  </article>
+                ))
+              )}
+            </section>
+          </>
+        )}
       </section>
     </main>
   );
