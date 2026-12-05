@@ -4,7 +4,7 @@ import Quiz from "../models/Quiz.js";
 import QuizAttempt from "../models/QuizAttempt.js";
 import validateQuizQuestion from "../utils/validateQuizQuestion.js";
 import validateQuizForPublish from "../utils/validateQuizForPublish.js";
-
+import { notifyLibraryStudentsOfQuiz } from "../services/notificationService.js";
 const MAX_QUESTIONS = 100;
 const MAX_AI_QUESTIONS_AT_ONCE = 30;
 
@@ -592,7 +592,24 @@ export const publishQuiz = async (req, res) => {
     quiz.status = "published";
     quiz.publishedAt = new Date();
     await quiz.save();
+    if (req.user.role === "educator") {
+      try {
+        const library = await Library.findOne({
+          _id: quiz.libraryId,
+          ownerId: req.user._id,
+        }).select("memberIds").lean();
 
+        if (library) {
+          await notifyLibraryStudentsOfQuiz({
+            quizId: quiz._id,
+            library,
+            educatorName: req.user.fullName,
+          });
+        }
+      } catch (error) {
+        console.error("Quiz published, but notifications failed:", error.message);
+      }
+    }
     return res.json({
       success: true,
       message: "Quiz published.",

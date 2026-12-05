@@ -4134,3 +4134,19 @@ body {
   }
 }
 
+.notification-panel,
+.notification-panel .notification-row,
+.notification-panel .notification-row p {
+  color: #000;
+}
+/* Let the notification panel extend past the dashboard banner. */
+.user-dashboard .dashboard-header:has(.notification-panel) {
+  overflow: visible;
+  z-index: 20;
+}
+
+/* Keep the decorative circles from spilling out while the panel is open. */
+.user-dashboard .dashboard-header:has(.notification-panel)::before,
+.user-dashboard .dashboard-header:has(.notification-panel)::after {
+  visibility: hidden;
+}
