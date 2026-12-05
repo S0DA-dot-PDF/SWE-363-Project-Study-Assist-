@@ -2,6 +2,7 @@
 //Importing Tools
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../config/api.js";
 
 //Creating the component
 function Login() {
@@ -38,7 +39,7 @@ function Login() {
 
       // Send login credentials to the back-end
       const response = await fetch(
-        "http://localhost:5001/api/auth/login",
+        `${API_BASE_URL}/auth/login`,
         {
           method: "POST",
           headers: {

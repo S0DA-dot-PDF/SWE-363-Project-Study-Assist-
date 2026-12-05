@@ -2,6 +2,7 @@
 //Importing Tools
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../config/api.js";
 
 function ResetPassword() {
   const navigate = useNavigate();
@@ -39,7 +40,7 @@ function ResetPassword() {
       setIsSubmitting(true);
 
       const response = await fetch(
-        "http://localhost:5001/api/auth/forgot-password",
+        `${API_BASE_URL}/auth/forgot-password`,
         {
           method: "POST",
           headers: {
@@ -107,7 +108,7 @@ function ResetPassword() {
       setIsSubmitting(true);
 
       const response = await fetch(
-        `http://localhost:5001/api/auth/reset-password?token=${encodeURIComponent(
+        `${API_BASE_URL}/auth/reset-password?token=${encodeURIComponent(
           token
         )}`,
         {
