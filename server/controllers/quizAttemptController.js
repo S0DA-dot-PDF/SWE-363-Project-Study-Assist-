@@ -74,12 +74,15 @@ const formatOpenAttempt = (attempt, quiz) => {
 
 // A submitted attempt, from its saved snapshots.
 // questions + answers follow the shape the QuizResults page already reads.
-const formatResult = (attempt) => {
+// quiz (optional) adds the current title for the page heading.
+const formatResult = (attempt, quiz) => {
   const unansweredCount = attempt.answers.filter((answer) => answer.selected === null).length;
 
   return {
     id: attempt._id,
     quizId: attempt.quizId,
+    quizTitle: quiz ? quiz.title : "",
+    libraryId: attempt.libraryId,
     attemptNumber: attempt.attemptNumber,
     status: attempt.status,
     startedAt: attempt.startedAt,
@@ -375,7 +378,7 @@ export const submitAttempt = async (req, res) => {
 
     await attempt.save();
 
-    return res.status(200).json({ success: true, result: formatResult(attempt) });
+    return res.status(200).json({ success: true, result: formatResult(attempt, quiz) });
   } catch (error) {
     return handleError(res, error, "Failed to submit the quiz");
   }
@@ -392,7 +395,8 @@ export const getAttempt = async (req, res) => {
     if (!attempt) return;
 
     if (attempt.status === "submitted") {
-      return res.status(200).json({ success: true, result: formatResult(attempt) });
+      const quiz = await Quiz.findById(attempt.quizId).select("title");
+      return res.status(200).json({ success: true, result: formatResult(attempt, quiz) });
     }
 
     const quiz = await Quiz.findById(attempt.quizId);

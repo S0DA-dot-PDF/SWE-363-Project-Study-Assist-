@@ -127,16 +127,24 @@ function App() {
         />
 
         <Route
-          path="/quizzes/generated"
+          path="/quizzes/:id/play"
           element={
               <ProtectedRoute>
               <GeneratedQuiz />
               </ProtectedRoute>
           }
         />
+        <Route
+          path="/quizzes/:id/preview"
+          element={
+              <ProtectedRoute>
+              <GeneratedQuiz preview />
+              </ProtectedRoute>
+          }
+        />
 
         <Route
-          path="/quizzes/results"
+          path="/attempts/:id/results"
           element={
               <ProtectedRoute>
               <QuizResults />
