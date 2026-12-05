@@ -1,7 +1,7 @@
 import { mockLibraries } from "./mockLibraries";
 import { mockMaterials, mockQuizzes, } from "./mockContent";
 import { mockUsers } from "./mockUsers";
-
+import { API_BASE_URL } from "../../config/api.js";
 
 // Simulates network delay so Loading / Error states can be tested.
 const delay = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -407,7 +407,7 @@ export async function uploadMaterial(
 }
 
 
- const API_URL = "http://localhost:5001/api/admin";
+const API_URL = `${API_BASE_URL}/admin`;
 
 const getAccessToken = () => {
   return localStorage.getItem("accessToken");
