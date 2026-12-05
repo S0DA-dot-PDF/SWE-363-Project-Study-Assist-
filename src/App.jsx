@@ -38,6 +38,7 @@ import GeneratingFlashcards from "./pages/user/flashcards/generatingFlashcards";
 import FlashcardSetDetails from "./pages/user/flashcards/flashcardSetDetails";
 import StudyFlashcards from "./pages/user/flashcards/studyFlashcards";
 import MyFlashcards from "./pages/user/student/MyFlashcards";
+import CreateLiveMatch from "./pages/user/live/CreateLiveMatch.jsx";
 
 function ProtectedRoute({ children }) {
   const currentUser = localStorage.getItem("currentUser");
@@ -105,7 +106,7 @@ function App() {
           path="/create-match"
           element={
             <ProtectedRoute>
-              <Navigate to="/live/m-2001/host" replace />
+              <CreateLiveMatch />
             </ProtectedRoute>
           }
         />

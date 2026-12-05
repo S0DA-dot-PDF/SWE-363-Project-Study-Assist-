@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { cancelMatch, getMatch, openHostLobby, startMatch } from './liveMatches';
-import { getBackendMatch, cancelBackendMatch } from './liveMatchApi.js';
+import { getBackendMatch, cancelBackendMatch, startBackendMatch } from './liveMatchApi.js';
 
 /*
   LIVE-05  Host Lobby  (FR-16) — educators only
@@ -75,8 +75,13 @@ export default function HostLobby() {
               return;
             }
 
+            if (latest.status === 'in-progress') {
+              navigate(ROUTES.hostGame(latest.id), { replace: true });
+              return;
+            }
+
             if (latest.status !== 'waiting') {
-              setView(latest.status === 'in-progress' ? 'started' : 'over');
+              setView('over');
               return;
             }
 
@@ -123,9 +128,35 @@ export default function HostLobby() {
   }, [matchId, navigate, isRealLobby]);
 
   async function handleStart() {
+    if (starting) return;
     setStarting(true);
-    await startMatch(matchId);
-    navigate(ROUTES.hostGame(matchId), { replace: true });
+
+    try {
+      if (isRealLobby) {
+        const result = await startBackendMatch(matchId);
+
+        if (!result.ok) {
+          window.alert(
+            result.error === 'not-ready'
+              ? 'The match must be waiting and have at least one player.'
+              : result.error === 'quiz-unavailable'
+                ? 'The quiz is no longer published or has no questions.'
+                : 'Could not start the match. Try again.'
+          );
+          return;
+        }
+
+        navigate(ROUTES.hostGame(matchId), { replace: true });
+        return;
+      }
+
+      await startMatch(matchId);
+      navigate(ROUTES.hostGame(matchId), { replace: true });
+    } catch {
+      window.alert('Could not start the match. Try again.');
+    } finally {
+      setStarting(false);
+    }
   }
 
   async function handleCancel() {
@@ -195,7 +226,7 @@ export default function HostLobby() {
               type="button"
               className="live-primary-button"
               onClick={handleStart}
-              disabled={isRealLobby || playerCount === 0 || starting}
+              disabled={playerCount === 0 || starting}
             >
               {starting ? 'Starting…' : 'Start match'}
             </button>

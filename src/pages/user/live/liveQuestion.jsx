@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getCurrentUser, getLiveState, submitAnswer } from './liveMatches';
 import { getStep } from './liveSteps';
+import RealMatchQuestion from './RealMatchQuestion.jsx';
 
 /*
   LIVE-03  Live Question  (FR-09) — the player's game screen
@@ -28,7 +29,7 @@ const POLL_MS = 500; // how often to check for the next question and the reveal
 const TICK_MS = 250; // how often to redraw the timer
 const CONFETTI_COLOURS = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#9333ea'];
 
-export default function LiveQuestion() {
+function MockLiveQuestion() {
   const { matchId } = useParams();
   const navigate = useNavigate();
   const [userId, setUserId] = useState(null);
@@ -264,4 +265,11 @@ function Confetti() {
       ))}
     </div>
   );
+}
+export default function LiveQuestion() {
+  const { matchId } = useParams();
+
+  return /^[a-f0-9]{24}$/i.test(matchId ?? '')
+    ? <RealMatchQuestion matchId={matchId} />
+    : <MockLiveQuestion />;
 }

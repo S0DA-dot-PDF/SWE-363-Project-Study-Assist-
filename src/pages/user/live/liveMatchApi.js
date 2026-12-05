@@ -40,3 +40,36 @@ export function leaveBackendMatch(id) {
 export function cancelBackendMatch(id) {
   return requestMatch(`/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 }
+
+export function getHostableQuizzes(signal) {
+  return requestMatch("/hostable-quizzes", { signal });
+}
+
+export function createBackendMatch(quizId) {
+  return requestMatch("/", { method: "POST", body: { quizId } });
+}
+export function startBackendMatch(id) {
+  return requestMatch(`/${encodeURIComponent(id)}/start`, { method: "POST" });
+}
+
+export function getBackendCurrentQuestion(id, signal) {
+  return requestMatch(`/${encodeURIComponent(id)}/current-question`, { signal });
+}
+
+export function submitBackendAnswer(id, questionId, optionIndex) {
+  return requestMatch(`/${encodeURIComponent(id)}/answers`, {
+    method: "POST",
+    body: { questionId, optionIndex },
+  });
+}
+
+export function progressBackendMatch(id, action, questionIndex) {
+  return requestMatch(`/${encodeURIComponent(id)}/progress`, {
+    method: "POST",
+    body: { action, questionIndex },
+  });
+}
+
+export function getBackendMatchResults(id, signal) {
+  return requestMatch(`/${encodeURIComponent(id)}/results`, { signal });
+}
