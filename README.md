@@ -21,7 +21,7 @@ This project is developed as part of SWE 363 – Web Engineering at King Fahd Un
 
 ## 2. Main Features
 
-The following features describe the Phase 5 application, organized by user role. All features are connected to the Express back-end and MongoDB.
+The following features describe the overall project scope. Some features are connected to the back-end, while other project components may still use mock data or simulated functionality during development.
 
 ### Student Features
 
@@ -135,29 +135,34 @@ npm install
 
 ### Environment Variables
 
-Create a `.env` file in the project root using [`.env.example`](.env.example) as the reference. Use the documented development values for MongoDB, authentication, and email. Configure the AI provider settings listed in `.env.example` if you want to test AI-assisted features.
+Create a `.env` file in the project root using `.env.example` as a reference.
 
-| Variable | Purpose | Required |
-|----------|---------|----------|
-| `PORT` | Port of the back-end server (default `5001`) | No |
-| `MONGODB_URI` | MongoDB Atlas connection string | Yes |
-| `JWT_SECRET` | Secret for signing access tokens | Yes |
-| `JWT_EXPIRES_IN` | Access token lifetime (default `15m`) | No |
-| `JWT_REFRESH_SECRET` | Secret for signing refresh tokens | Yes |
-| `JWT_REFRESH_EXPIRES_IN` | Refresh token lifetime (default `7d`) | No |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` | Gmail SMTP settings for verification and password reset emails | Yes, for sign up and password reset |
-| `CLIENT_URL` | Front-end address, used for CORS and for links in emails | Yes |
-| `GEMINI_API_KEY` | Google Gemini API key for the AI features | Yes, for AI features |
-| `GEMINI_MODEL` | Model for generating questions and flashcards | No |
-| `GEMINI_JUDGE_MODEL` | Model for the second check of generated questions | No |
-| `GEMINI_TUTOR_MODEL` | Model for the AI tutor chat | No |
-| `GEMINI_TRANSCRIBE_MODEL` | Model for reading scanned PDFs | No |
-| `GEMINI_FALLBACK_MODELS` | Models tried in order when the main model is busy | No |
-| `AI_JUDGE` | Set to `off` to skip the second check of generated questions | No |
-| `AI_LOG_USAGE` | Set to `off` to stop logging AI token usage | No |
-| `AI_DAILY_LIMIT_PER_USER` | AI requests allowed per user per day (default `30`) | No |
+The back-end uses environment variables including:
 
-The front end reads two optional variables when it is built: `VITE_API_URL` (default `http://localhost:5001/api`) and `VITE_API_ORIGIN` (default `http://localhost:5001`).
+```text
+PORT
+MONGODB_URI
+JWT_SECRET
+JWT_EXPIRES_IN
+JWT_REFRESH_SECRET
+JWT_REFRESH_EXPIRES_IN
+EMAIL_HOST
+EMAIL_PORT
+EMAIL_USER
+EMAIL_PASS
+CLIENT_URL
+GEMINI_API_KEY
+GEMINI_MODEL
+GEMINI_JUDGE_MODEL
+GEMINI_TUTOR_MODEL
+GEMINI_TRANSCRIBE_MODEL
+GEMINI_FALLBACK_MODELS
+AI_JUDGE
+AI_LOG_USAGE
+AI_DAILY_LIMIT_PER_USER
+```
+
+Use the values provided for the development environment where appropriate.
 
 Do not commit the `.env` file, MongoDB credentials, JWT secrets, Gmail App Passwords, API keys, or any other real credentials to GitHub.
 
@@ -190,17 +195,6 @@ Open the local URL displayed by Vite, typically:
 ```text
 http://localhost:5173
 ```
-### Check the Back End
-
-With the Express server running, open `http://localhost:5001/api/health`, or run:
-
-```bash
-curl http://localhost:5001/api/health
-```
-
-The API should return a successful health response. Also check the server terminal for the MongoDB connection confirmation.
-
-### Build for Production" and its content -->
 
 ### Build for Production
 
