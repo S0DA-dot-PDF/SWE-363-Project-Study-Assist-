@@ -16,6 +16,11 @@ import {
 } from "../middleware/authMiddleware.js";
 
 import {
+  createFlashcardSet,
+  getFlashcardSets,
+} from "../controllers/flashcardController.js";
+
+import {
   uploadMaterial,
   getMaterials,
   requireLibraryOwner,
@@ -101,6 +106,22 @@ router.get(
   protect,
   authorizeRoles("student", "educator"),
   getMaterials
+);
+
+// Create a flashcard set in a library (owner only)
+router.post(
+  "/:id/flashcards",
+  protect,
+  authorizeRoles("student", "educator"),
+  createFlashcardSet
+);
+
+// Retrieve library flashcard sets (owner or member)
+router.get(
+  "/:id/flashcards",
+  protect,
+  authorizeRoles("student", "educator"),
+  getFlashcardSets
 );
 
 export default router;

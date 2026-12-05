@@ -1,38 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { deleteFlashcardSet, getFlashcardSet } from "../../data";
-import { mockFlashcardCards } from "../../data/mockContent";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  getFlashcardSet,
+  deleteFlashcardSet,
+  addFlashcard,
+  updateFlashcard,
+  deleteFlashcard,
+} from "../../data";
 
 /*
-  FC-03  Flashcard Set Details
-  Shows one flashcard set: its library, title, details and every card (question and answer).
-  Flashcards are personal: only their owner can open them, and the owner can
-  edit, delete and add cards, delete the whole set, and study it (FC-04).
-  Two ways in, same address /flashcards/:id
-  - A new set straight after FC-02 → /flashcards/new, with the FC-01 choices in the link's state
-  - A saved set pressed in the library (LIB-04) → /flashcards/1, read from the data
-  Front end only: the cards are sample cards, and card changes stay on this page until saving exists.
-  - Not found, not the owner, or /flashcards/new opened without choices → message + back to My Libraries
-  - Couldn't load → error message with Try again
+  FC-03 Flashcard Set Details
+
+  Displays a saved flashcard set and its cards.
+  Library owners and joined members can view and study.
+  Only the owner can add, edit or delete cards
+  and delete the entire set.
+
+  Card modifications are saved through the backend API.
+  Newly generated sets must be saved before opening
+  this page using their real database ID.
 */
 
-// TODO(routes): fill in once the FC routes exist in App.jsx
 const ROUTES = {
   myLibraries: "/libraries",
   library: (id) => `/libraries/${id}`, // LIB-04
   study: (setId) => `/flashcards/${setId}/study`, // FC-04
 };
 
-// TODO(data): sample cards until real generated cards exist. A set shows the first `cardCount` of them.
 const capitalise = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
 export default function FlashcardSetDetails() {
-  const currentUser = JSON.parse(localStorage.getItem("currentUser"));
-  const userId = currentUser?.id ?? 1;
+
   const { id } = useParams();
-  const { state } = useLocation(); // a new set's choices, from FC-02
   const navigate = useNavigate();
-  const isNew = id === "new";
 
   // Page status: loading | error | notfound | ready
   const [status, setStatus] = useState("loading");
@@ -48,42 +48,42 @@ export default function FlashcardSetDetails() {
   const [confirm, setConfirm] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState("");
+
+
+
   const load = useCallback(async () => {
-    // A new set: everything came from FC-02, nothing to look up
-    if (isNew) {
-      if (!state) {
-        setStatus("notfound");
-        return;
-      }
-      setSet({
-        title: state.title,
-        cardCount: state.cardCount,
-        difficulty: state.difficulty,
-        sourceFiles: state.fileNames,
-        libraryId: state.libraryId,
-        libraryName: state.libraryName,
-        courseCode: state.courseCode,
-      });
-      setCards(mockFlashcardCards.slice(0, state.cardCount));
-      setStatus("ready");
+    setStatus("loading");
+    setActionError("");
+    setEditingId(null);
+    setConfirm(null);
+
+    // Only saved flashcard sets have a real database ID.
+    if (id === "new") {
+      setStatus("notfound");
       return;
     }
 
-    // A saved set: look it up (null when it doesn't exist or isn't this user's)
-    setStatus("loading");
     try {
-      const found = await getFlashcardSet(id, userId);
+      const found = await getFlashcardSet(id);
+
       if (!found) {
         setStatus("notfound");
         return;
       }
+
       setSet(found);
-      setCards(mockFlashcardCards.slice(0, found.cardCount));
+      setCards(found.cards);
       setStatus("ready");
-    } catch {
+
+    } catch (error) {
+      setActionError(
+        error.message || "Couldn't load these flashcards."
+      );
       setStatus("error");
     }
-  }, [id, isNew, state, userId]);
+  }, [id]);
 
   useEffect(() => {
     load();
@@ -102,7 +102,7 @@ export default function FlashcardSetDetails() {
     return (
       <main className="lib-page">
         <div className="lib-message" role="alert">
-          <p>We couldn't load these flashcards.</p>
+          <p>{actionError || "We couldn't load these flashcards."}</p>
           <button type="button" className="secondary-button" onClick={load}>
             Try again
           </button>
@@ -125,66 +125,170 @@ export default function FlashcardSetDetails() {
   }
 
   // ---------- Ready: the set ----------
+  const isOwner = set.isOwner === true;
+  const busy = saving || deleting;
   const libraryLink = set.libraryId ? ROUTES.library(set.libraryId) : ROUTES.myLibraries;
 
   // "15 cards · Hard · from lecture-3.pdf, summary.docx" (only the parts this set has)
   const details = [`${cards.length} ${cards.length === 1 ? "card" : "cards"}`];
   if (set.difficulty) details.push(capitalise(set.difficulty));
-  if (set.sourceFiles) details.push(`from ${set.sourceFiles.join(", ")}`);
+  if (set.sourceFiles?.length > 0) {
+    details.push(`from ${set.sourceFiles.join(", ")}`);
+  }
+
 
   function startEdit(card) {
+    if (!isOwner || busy) return;
+
     setEditingId(card.id);
-    setDraft({ front: card.front, back: card.back });
+    setDraft({
+      front: card.front,
+      back: card.back,
+    });
     setDraftError("");
+    setActionError("");
   }
 
   function handleDraftChange(event) {
-    const { name, value } = event.target; // name is "front" or "back"
-    setDraft((prev) => ({ ...prev, [name]: value }));
+    const { name, value } = event.target;
+
+    setDraft((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
     setDraftError("");
   }
 
-  function saveEdit(event) {
+  // Save a new card or update an existing card
+  async function saveEdit(event) {
     event.preventDefault();
+
+    if (!isOwner || busy || editingId === null) return;
+
     const front = draft.front.trim();
     const back = draft.back.trim();
+
     if (!front || !back) {
-      setDraftError("Both the question and the answer are needed.");
+      setDraftError(
+        "Both the question and the answer are needed."
+      );
       return;
     }
-    setCards(cards.map((card) => (card.id === editingId ? { ...card, front, back } : card)));
-    setEditingId(null);
+
+    if (front.length > 500) {
+      setDraftError(
+        "The question cannot exceed 500 characters."
+      );
+      return;
+    }
+
+    if (back.length > 2000) {
+      setDraftError(
+        "The answer cannot exceed 2000 characters."
+      );
+      return;
+    }
+
+    setSaving(true);
+    setDraftError("");
+    setActionError("");
+
+    try {
+      const card = { front, back };
+
+      const updatedSet = String(editingId).startsWith("new-")
+        ? await addFlashcard(id, card)
+        : await updateFlashcard(id, editingId, card);
+
+      setSet(updatedSet);
+      setCards(updatedSet.cards);
+      setEditingId(null);
+
+    } catch (error) {
+      setDraftError(
+        error.message || "Couldn't save the card. Please try again."
+      );
+
+    } finally {
+      setSaving(false);
+    }
   }
 
+  // Cancel editing without modifying the database
   function cancelEdit() {
-    // A card that was just added and never filled in is removed again
-    setCards(cards.filter((card) => card.id !== editingId || card.front || card.back));
+    if (busy) return;
+
+    setCards((prev) =>
+      prev.filter(
+        (card) =>
+          card.id !== editingId ||
+          !String(card.id).startsWith("new-")
+      )
+    );
+
     setEditingId(null);
+    setDraftError("");
   }
 
+  // Open an empty form for a new card
   function addCard() {
-    const card = { id: `new-${Date.now()}`, front: "", back: "" };
-    setCards([...cards, card]);
+    if (!isOwner || busy || editingId !== null) return;
+
+    if (cards.length >= 100) {
+      setActionError(
+        "A flashcard set cannot exceed 100 cards."
+      );
+      return;
+    }
+
+    const card = {
+      id: `new-${Date.now()}`,
+      front: "",
+      back: "",
+    };
+
+    setCards((prev) => [...prev, card]);
     startEdit(card);
   }
 
+  // Delete an individual card or the entire set
   async function handleConfirm() {
-    if (confirm.type === "card") {
-      setCards(cards.filter((card) => card.id !== confirm.card.id));
-      setConfirm(null);
-      return;
-    }
-    // Delete the whole set, then go back to its library
+    if (!isOwner || busy || !confirm) return;
+
     setDeleting(true);
+    setActionError("");
+
     try {
-      if (!isNew) await deleteFlashcardSet(id);
-      navigate(libraryLink, { replace: true });
-    } catch {
-      setDeleting(false);
+      if (confirm.type === "card") {
+        const updatedSet = await deleteFlashcard(
+          id,
+          confirm.card.id
+        );
+
+        setSet(updatedSet);
+        setCards(updatedSet.cards);
+        setConfirm(null);
+
+      } else if (confirm.type === "set") {
+        await deleteFlashcardSet(id);
+
+        navigate(libraryLink, {
+          replace: true,
+        });
+      }
+
+    } catch (error) {
+      setActionError(
+        error.message || "Couldn't delete. Please try again."
+      );
       setConfirm(null);
-      setStatus("error");
+
+    } finally {
+      setDeleting(false);
     }
   }
+
 
   const dialog =
     confirm?.type === "card"
@@ -204,16 +308,27 @@ export default function FlashcardSetDetails() {
               {set.courseCode} · {set.libraryName}
             </span>
           )}
-          {isNew && <span className="fc-new-tag">New set</span>}
+          
           <h1 className="det-title">{set.title}</h1>
           <p className="det-description">{details.join(" · ")}</p>
         </div>
         <div className="lib-header-actions det-header-actions">
-          <button type="button" className="secondary-button det-danger" onClick={() => setConfirm({ type: "set" })}>
+     
+        {isOwner && (
+          <button
+            type="button"
+            className="secondary-button det-danger"
+            onClick={() => setConfirm({ type: "set" })}
+            disabled={busy || editingId !== null}
+          >
             Delete set
           </button>
-          {cards.length > 0 && editingId === null ? (
-            <Link to={ROUTES.study(id)} state={{ title: set.title, cards, libraryId: set.libraryId }} className="primary-button">
+        )}
+          {cards.length > 0 && editingId === null && !busy ? (
+            <Link
+              to={ROUTES.study(id)}
+              className="primary-button"
+            >
               Study these cards
             </Link>
           ) : (
@@ -224,60 +339,107 @@ export default function FlashcardSetDetails() {
         </div>
       </header>
 
-      {cards.length === 0 ? (
-        <p className="det-empty">This set has no cards yet. Add one below.</p>
+      {actionError && (
+        <p className="error-message" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {cards.length === 0 ? (        
+      <p className="det-empty">
+        {isOwner
+          ? "This set has no cards yet. Add one below."
+          : "This set has no cards yet."}
+      </p>
+
       ) : (
         <ol className="det-list">
           {cards.map((card, index) => (
             <li key={card.id} className="det-item fc-card-row">
               <span className="fc-card-number">{index + 1}</span>
 
-              {editingId === card.id ? (
-                <form className="fc-card-form" onSubmit={saveEdit}>
-                  <label htmlFor={`front-${card.id}`}>Question</label>
-                  <input id={`front-${card.id}`} name="front" value={draft.front} onChange={handleDraftChange} />
-                  <label htmlFor={`back-${card.id}`}>Answer</label>
-                  <textarea id={`back-${card.id}`} name="back" rows={3} value={draft.back} onChange={handleDraftChange} />
-                  {draftError && (
-                    <p className="error-message" role="alert">
-                      {draftError}
-                    </p>
-                  )}
-                  <div className="fc-card-actions">
-                    <button type="submit" className="primary-button det-small">
-                      Save
-                    </button>
-                    <button type="button" className="secondary-button det-small" onClick={cancelEdit}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
+              {isOwner && editingId === card.id ? (
+              <form className="fc-card-form" onSubmit={saveEdit}>
+                <label htmlFor={`front-${card.id}`}>Question</label>
+
+                <input
+                  id={`front-${card.id}`}
+                  name="front"
+                  value={draft.front}
+                  onChange={handleDraftChange}
+                  maxLength={500}
+                  disabled={busy}
+                />
+
+                <label htmlFor={`back-${card.id}`}>Answer</label>
+
+                <textarea
+                  id={`back-${card.id}`}
+                  name="back"
+                  rows={3}
+                  value={draft.back}
+                  onChange={handleDraftChange}
+                  maxLength={2000}
+                  disabled={busy}
+                />
+
+                {draftError && (
+                  <p className="error-message" role="alert">
+                    {draftError}
+                  </p>
+                )}
+
+                <div className="fc-card-actions">
+                  <button
+                    type="submit"
+                    className="primary-button det-small"
+                    disabled={busy}
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="secondary-button det-small"
+                    onClick={cancelEdit}
+                    disabled={busy}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+
+
               ) : (
                 <>
                   <div className="fc-card-text">
                     <p className="fc-card-front">{card.front}</p>
                     <p className="fc-card-back">{card.back}</p>
                   </div>
-                  <div className="fc-card-actions">
-                    <button
-                      type="button"
-                      className="secondary-button det-small"
-                      onClick={() => startEdit(card)}
-                      disabled={editingId !== null}
-                      aria-label={`Edit card ${index + 1}`}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button det-small det-danger"
-                      onClick={() => setConfirm({ type: "card", card })}
-                      disabled={editingId !== null}
-                      aria-label={`Delete card ${index + 1}`}
-                    >
-                      Delete
-                    </button>
-                  </div>
+
+                  {isOwner && (
+                    <div className="fc-card-actions">
+                      <button
+                        type="button"
+                        className="secondary-button det-small"
+                        onClick={() => startEdit(card)}
+                        disabled={editingId !== null || busy}
+                        aria-label={`Edit card ${index + 1}`}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        className="secondary-button det-small det-danger"
+                        onClick={() => setConfirm({ type: "card", card })}
+                        disabled={editingId !== null || busy}
+                        aria-label={`Delete card ${index + 1}`}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </li>
@@ -285,20 +447,28 @@ export default function FlashcardSetDetails() {
         </ol>
       )}
 
-      <button type="button" className="secondary-button fc-add-card" onClick={addCard} disabled={editingId !== null}>
-        + Add card
-      </button>
+      {isOwner && (
+        <button
+          type="button"
+          className="secondary-button fc-add-card"
+          onClick={addCard}
+          disabled={editingId !== null || busy}
+        >
+          + Add card
+        </button>
+      )}
 
-      {confirm && (
+      {isOwner && confirm && (
         <ConfirmDialog
           title={dialog.title}
           message={dialog.message}
           confirmLabel={dialog.label}
           busy={deleting}
           onConfirm={handleConfirm}
-          onCancel={() => setConfirm(null)}
+          onCancel={() => !deleting && setConfirm(null)}
         />
       )}
+
     </main>
   );
 }

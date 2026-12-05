@@ -11,6 +11,7 @@ import liveMatchRoutes from "./routes/liveMatchRoutes.js";
 import advertisementRoutes from "./routes/advertisementRoutes.js";
 import dashboardAdvertisementRoutes from "./routes/dashboardAdvertisementRoutes.js";
 import materialRoutes from "./routes/materialRoutes.js";
+import flashcardRoutes from "./routes/flashcardRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
@@ -54,6 +55,9 @@ app.use("/api/libraries", libraryRoutes);
 
 // Material routes
 app.use("/api/materials", materialRoutes);
+
+// Flashcard routes
+app.use("/api/flashcards", flashcardRoutes);
 
 // Health check route
 app.get("/api/health", (req, res) => {
