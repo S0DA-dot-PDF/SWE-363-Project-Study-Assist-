@@ -8,11 +8,32 @@ import {
   UserCheck,
   User,
 } from "lucide-react";
-import { getUsers } from "../data";
+import { getUsers, getSupportTickets } from "../data";
 
 function AdminDashboard() {
-  // Temporary data before connecting support tickets to a database
-  const newSupportTickets = 5;
+  const [newSupportTickets, setNewSupportTickets] = useState("Loading…");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    getSupportTickets(controller.signal)
+      .then((tickets) => {
+        if (controller.signal.aborted) return;
+
+        const count = tickets.filter(
+          (ticket) => ticket.status === "New" && !ticket.sentToDeveloper
+        ).length;
+
+        setNewSupportTickets(count);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setNewSupportTickets("Unavailable");
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
 
   // Store the real number of pending educator requests
   const [pendingEducatorRequests, setPendingEducatorRequests] =
