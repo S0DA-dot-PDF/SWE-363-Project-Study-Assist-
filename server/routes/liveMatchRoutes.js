@@ -1,6 +1,6 @@
 import express from "express";
 import LiveMatch from "../models/LiveMatch.js";
-import { protect } from "../middleware/authMiddleware.js";
+import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 const joinableStatuses = ["waiting", "in-progress"];
@@ -74,7 +74,7 @@ router.get("/:id", protect, async (req, res) => {
     const match = await LiveMatch.findOne({
       _id: id,
       $or: [{ hostId: userId }, { "players.id": userId }],
-    }).select("code title hostId status players").lean();
+    }).select("code title hostId hostName status players").lean();
 
     if (!match) {
       return res.status(404).json({ ok: false, error: "not-found" });
@@ -88,6 +88,7 @@ router.get("/:id", protect, async (req, res) => {
         code: match.code,
         title: match.title,
         hostId: match.hostId,
+        hostName: match.hostName,
         status: match.status,
         players: match.players,
       },
@@ -114,6 +115,30 @@ router.delete("/:id/players/me", protect, async (req, res) => {
     return res.json({ ok: true });
   } catch (error) {
     console.error("Could not leave live match:", error.message);
+    return res.status(500).json({ ok: false, error: "server" });
+  }
+});
+
+router.post("/:id/cancel", protect, authorizeRoles("educator"), async (req, res) => {
+  const { id } = req.params;
+
+  if (!/^[a-f0-9]{24}$/i.test(id)) {
+    return res.status(400).json({ ok: false, error: "invalid" });
+  }
+
+  try {
+    const result = await LiveMatch.updateOne(
+      { _id: id, hostId: String(req.user._id), status: "waiting" },
+      { $set: { status: "cancelled" } }
+    );
+
+    if (!result.matchedCount) {
+      return res.status(404).json({ ok: false, error: "not-found" });
+    }
+
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Could not cancel live match:", error.message);
     return res.status(500).json({ ok: false, error: "server" });
   }
 });

@@ -36,3 +36,7 @@ export function leaveBackendMatch(id) {
     method: "DELETE",
   });
 }
+
+export function cancelBackendMatch(id) {
+  return requestMatch(`/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+}

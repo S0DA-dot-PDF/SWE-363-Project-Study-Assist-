@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { cancelMatch, getMatch, openHostLobby, startMatch } from './liveMatches';
+import { getBackendMatch, cancelBackendMatch } from './liveMatchApi.js';
 
 /*
   LIVE-05  Host Lobby  (FR-16) — educators only
@@ -31,10 +32,14 @@ const POLL_MS = 2000;
 const MESSAGES = {
   'not-found': { title: 'Match not found', text: 'This match does not exist.' },
   over: { title: 'This match is over', text: 'It was cancelled or has finished.' },
+  auth: { title: 'Please sign in again', text: 'Your session may have expired.' },
+  server: { title: 'Could not load the lobby', text: 'Refresh the page to try again.' },
+  started: { title: 'Match already started', text: 'Live play is not connected yet.' },
 };
 
 export default function HostLobby() {
   const { matchId } = useParams();
+  const isRealLobby = /^[a-f0-9]{24}$/i.test(matchId ?? '');
   const navigate = useNavigate();
   const goBack = useGoBack();
   const [match, setMatch] = useState(null);
@@ -43,6 +48,54 @@ export default function HostLobby() {
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
+      if (isRealLobby) {
+        const controller = new AbortController();
+        let timer;
+
+        setView('loading');
+
+        async function checkRealLobby() {
+          try {
+            const result = await getBackendMatch(matchId, controller.signal);
+            if (controller.signal.aborted) return;
+
+            if (!result.ok) {
+              setView(
+                result.error === 'auth' ? 'auth'
+                  : ['invalid', 'not-found'].includes(result.error) ? 'not-found'
+                  : 'server'
+              );
+              return;
+            }
+
+            const { match: latest, viewerId } = result;
+
+            if (String(latest.hostId) !== String(viewerId)) {
+              setView('not-found');
+              return;
+            }
+
+            if (latest.status !== 'waiting') {
+              setView(latest.status === 'in-progress' ? 'started' : 'over');
+              return;
+            }
+
+            setMatch(latest);
+            setView('lobby');
+            timer = setTimeout(checkRealLobby, POLL_MS);
+          } catch {
+            if (!controller.signal.aborted) setView('server');
+          }
+        }
+
+        checkRealLobby();
+
+        return () => {
+          controller.abort();
+          clearTimeout(timer);
+        };
+      }
+
     let cancelled = false;
     openHostLobby(matchId);
 
@@ -67,7 +120,7 @@ export default function HostLobby() {
       cancelled = true;
       clearInterval(intervalId); // stop checking when the page closes
     };
-  }, [matchId, navigate]);
+  }, [matchId, navigate, isRealLobby]);
 
   async function handleStart() {
     setStarting(true);
@@ -76,8 +129,18 @@ export default function HostLobby() {
   }
 
   async function handleCancel() {
-    await cancelMatch(matchId);
-    navigate(ROUTES.dashboard, { replace: true });
+    try {
+      if (isRealLobby) {
+        const result = await cancelBackendMatch(matchId);
+        if (!result.ok) throw new Error('Could not cancel this match.');
+      } else {
+        await cancelMatch(matchId);
+      }
+
+      navigate(ROUTES.dashboard, { replace: true });
+    } catch {
+      window.alert('Could not cancel this match. Refresh and try again.');
+    }
   }
 
   if (view === 'loading') {
@@ -132,7 +195,7 @@ export default function HostLobby() {
               type="button"
               className="live-primary-button"
               onClick={handleStart}
-              disabled={playerCount === 0 || starting}
+              disabled={isRealLobby || playerCount === 0 || starting}
             >
               {starting ? 'Starting…' : 'Start match'}
             </button>
