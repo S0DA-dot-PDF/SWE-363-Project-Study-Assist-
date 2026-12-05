@@ -180,8 +180,8 @@ function App() {
         <Route path="/my-flashcards" element={<ProtectedRoute><MyFlashcards /></ProtectedRoute>} />
 
        <Route
-         path="/quizzes/editor"
-         element={<EducatorRoute><QuestionEditor /></EducatorRoute>}
+         path="/quizzes/:id/edit"
+         element={<ProtectedRoute><QuestionEditor /></ProtectedRoute>}
        />
 
        <Route
