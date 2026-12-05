@@ -118,7 +118,7 @@ function App() {
         <Route path="/live/:matchId/host/play" element={<ProtectedRoute><HostQuestion /></ProtectedRoute>} />
         <Route path="/live/:matchId/host/results" element={<ProtectedRoute><HostLeaderboard /></ProtectedRoute>} />
         <Route
-          path="/quizzes/create"
+          path="/libraries/:id/quizzes/create"
           element={
               <ProtectedRoute>
               <CreateQuiz />
