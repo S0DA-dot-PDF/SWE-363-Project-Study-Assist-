@@ -18,6 +18,12 @@ const liveMatchSchema = new mongoose.Schema(
     },
     title: { type: String, required: true, trim: true },
     hostId: { type: String, required: true },
+    hostName: { type: String, trim: true, default: "" },
+    quizId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Quiz",
+      default: null,
+    },
     status: {
       type: String,
       enum: ["waiting", "in-progress", "finished", "cancelled"],

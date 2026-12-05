@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getCurrentUser, joinMatch } from './liveMatches';
+import { joinBackendMatch } from './liveMatchApi.js';
 
 /*
   LIVE-01  Join Match  (FR-09)
@@ -32,20 +32,9 @@ const ERROR_MESSAGES = {
 export default function JoinMatch() {
   const navigate = useNavigate();
   const goBack = useGoBack();
-  const [user, setUser] = useState(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState(null);
   const [joining, setJoining] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    getCurrentUser().then((u) => {
-      if (!cancelled) setUser(u);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   function handleCodeChange(event) {
     const digits = event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
@@ -55,17 +44,34 @@ export default function JoinMatch() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (joining) return;
+
     if (code.length !== CODE_LENGTH) {
       setError(ERROR_MESSAGES.invalid);
       return;
     }
 
+    setError(null);
     setJoining(true);
-    const result = await joinMatch(code, user);
-    setJoining(false);
 
-    if (result.ok) navigate(ROUTES.waitingRoom(result.match.id));
-    else setError(ERROR_MESSAGES[result.error]);
+    try {
+      const result = await joinBackendMatch(code);
+
+      if (result.ok) {
+        navigate(ROUTES.waitingRoom(result.match.id));
+        return;
+      }
+
+      setError(
+        result.error === 'auth'
+          ? 'Please sign in again.'
+          : ERROR_MESSAGES[result.error] ?? 'Unable to join the match. Try again.'
+      );
+    } catch {
+      setError('Could not reach the match server. Try again.');
+    } finally {
+      setJoining(false);
+    }
   }
 
   return (
@@ -96,7 +102,7 @@ export default function JoinMatch() {
             <p className="error-message" id="match-code-error" role="alert">{error}</p>
           )}
 
-          <button type="submit" className="live-primary-button" disabled={joining || !user}>
+          <button type="submit" className="live-primary-button" disabled={joining}>
             {joining ? 'Joining…' : 'Join match'}
           </button>
         </form>
