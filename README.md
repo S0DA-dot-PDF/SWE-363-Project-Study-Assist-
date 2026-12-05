@@ -21,7 +21,7 @@ This project is developed as part of SWE 363 – Web Engineering at King Fahd Un
 
 ## 2. Main Features
 
-The following features describe the overall project scope. Some features are connected to the back-end, while other project components may still use mock data or simulated functionality during development.
+The following features describe the Phase 5 application, organized by user role. All features are connected to the Express back-end and MongoDB.
 
 ### Student Features
 
@@ -69,6 +69,8 @@ The following features describe the overall project scope. Some features are con
 - Secure logout.
 - Form validation and feedback messages.
 - Navigation between application features.
+- In-app notifications for published quizzes, comments and replies, support-ticket updates, and role changes.
+- Email notifications when an account is suspended or reactivated.
 
 ## 3. Technologies Used
 
@@ -78,6 +80,7 @@ The following features describe the overall project scope. Some features are con
 | JavaScript (JSX) | Application logic and components |
 | HTML5 | Web page structure |
 | CSS3 | Styling and responsive layouts |
+| Bootstrap | Base styles and layout utilities |
 | Vite | Development server and build tool |
 | React Router | Client-side navigation |
 | Lucide React | Interface icons |
@@ -85,9 +88,16 @@ The following features describe the overall project scope. Some features are con
 | Express.js | Back-end API and routing |
 | MongoDB Atlas | Cloud database |
 | Mongoose | MongoDB object modeling |
+| MongoDB GridFS | Storage for uploaded material files and advertisement images |
+| Multer | Handling file uploads (PDF and DOCX) |
+| JSZip | Checking uploaded DOCX files |
+| pdf-parse and Mammoth | Reading text from uploaded PDF and DOCX files for the AI |
+| Google Gemini API (`@google/genai`) | AI quiz and flashcard generation, and the AI tutor chat |
 | JSON Web Token (JWT) | Authentication and authorization |
 | bcrypt | Password hashing |
 | Nodemailer | Email verification and password reset emails |
+| CORS and dotenv | Front-end access to the API and environment configuration |
+| Nodemon | Restarting the server automatically during development |
 | Git & GitHub | Version control and team collaboration |
 
 ## 4. Installation and Setup
@@ -101,6 +111,7 @@ Install or prepare the following before running the project:
 - A code editor, such as Visual Studio Code
 - Access to the project's MongoDB Atlas development database
 - Gmail SMTP credentials for authentication-related emails
+- A Google Gemini API key for the AI features (free from https://aistudio.google.com/apikey)
 
 ### Installation Steps
 
@@ -124,36 +135,31 @@ npm install
 
 ### Environment Variables
 
-Create a `.env` file in the project root using `.env.example` as a reference.
+Create a `.env` file in the project root using [`.env.example`](.env.example) as the reference. Use the documented development values for MongoDB, authentication, and email. Configure the AI provider settings listed in `.env.example` if you want to test AI-assisted features.
 
-The back-end uses environment variables including:
+| Variable | Purpose | Required |
+|----------|---------|----------|
+| `PORT` | Port of the back-end server (default `5001`) | No |
+| `MONGODB_URI` | MongoDB Atlas connection string | Yes |
+| `JWT_SECRET` | Secret for signing access tokens | Yes |
+| `JWT_EXPIRES_IN` | Access token lifetime (default `15m`) | No |
+| `JWT_REFRESH_SECRET` | Secret for signing refresh tokens | Yes |
+| `JWT_REFRESH_EXPIRES_IN` | Refresh token lifetime (default `7d`) | No |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` | Gmail SMTP settings for verification and password reset emails | Yes, for sign up and password reset |
+| `CLIENT_URL` | Front-end address, used for CORS and for links in emails | Yes |
+| `GEMINI_API_KEY` | Google Gemini API key for the AI features | Yes, for AI features |
+| `GEMINI_MODEL` | Model for generating questions and flashcards | No |
+| `GEMINI_JUDGE_MODEL` | Model for the second check of generated questions | No |
+| `GEMINI_TUTOR_MODEL` | Model for the AI tutor chat | No |
+| `GEMINI_TRANSCRIBE_MODEL` | Model for reading scanned PDFs | No |
+| `GEMINI_FALLBACK_MODELS` | Models tried in order when the main model is busy | No |
+| `AI_JUDGE` | Set to `off` to skip the second check of generated questions | No |
+| `AI_LOG_USAGE` | Set to `off` to stop logging AI token usage | No |
+| `AI_DAILY_LIMIT_PER_USER` | AI requests allowed per user per day (default `30`) | No |
 
-```text
-PORT
-MONGODB_URI
-JWT_SECRET
-JWT_EXPIRES_IN
-JWT_REFRESH_SECRET
-JWT_REFRESH_EXPIRES_IN
-EMAIL_HOST
-EMAIL_PORT
-EMAIL_USER
-EMAIL_PASS
-CLIENT_URL
-GEMINI_API_KEY
-GEMINI_MODEL
-GEMINI_JUDGE_MODEL
-GEMINI_TUTOR_MODEL
-GEMINI_TRANSCRIBE_MODEL
-GEMINI_FALLBACK_MODELS
-AI_JUDGE
-AI_LOG_USAGE
-AI_DAILY_LIMIT_PER_USER
-```
+The front end reads two optional variables when it is built: `VITE_API_URL` (default `http://localhost:5001/api`) and `VITE_API_ORIGIN` (default `http://localhost:5001`).
 
-Use the values provided for the development environment where appropriate.
-
-Do not commit the `.env` file, MongoDB credentials, JWT secrets, Gmail App Passwords, or any other real credentials to GitHub.
+Do not commit the `.env` file, MongoDB credentials, JWT secrets, Gmail App Passwords, API keys, or any other real credentials to GitHub.
 
 **Step 4: Start the back-end server**
 
@@ -184,16 +190,30 @@ Open the local URL displayed by Vite, typically:
 ```text
 http://localhost:5173
 ```
+### Check the Back End
+
+With the Express server running, open `http://localhost:5001/api/health`, or run:
+
+```bash
+curl http://localhost:5001/api/health
+```
+
+The API should return a successful health response. Also check the server terminal for the MongoDB connection confirmation.
+
+### Build for Production" and its content -->
 
 ### Build for Production
 
-To generate a production build:
+To build the front end and serve it from the back-end server:
 
 ```bash
 npm run build
+npm start
 ```
 
-To preview the build locally:
+After the build, the server serves both the API and the website at `http://localhost:5001`.
+
+To preview the front-end build alone:
 
 ```bash
 npm run preview
@@ -224,12 +244,13 @@ src/
 └── App.jsx
 
 server/
-├── config/
+├── config/          (db.js, ai.js)
 ├── controllers/
 ├── middleware/
 ├── models/
 ├── routes/
 ├── services/
+│   └── ai/          (Gemini client, generators, tutor, prompts/)
 ├── utils/
 └── server.js
 ```
@@ -239,20 +260,21 @@ server/
 - **public/** – Landing page, login, registration, email verification, and password-reset screens.
 - **shared/** – Dashboards, profiles, comments, and problem reporting.
 - **library/** – Library creation, joining, management, and material uploads.
-- **quiz/** – Quiz creation, editing, participation, and results.
+- **quiz/** – Quiz creation, editing, taking quizzes, and results.
 - **flashcards/** – Flashcard creation and study sessions.
 - **live/** – Live quiz participation and hosting.
-- **student/** – Student-specific study tools.
-- **educator/** – Educator-specific publishing and analytics.
+- **student/** – The student's flashcard list and the AI tutor chat.
+- **educator/** – Quiz analytics and results export.
 - **admin/** – Administrative dashboards and management interfaces.
-- **data/** – Shared data-access functions and mock datasets used by project features that are not yet connected to their back-end services.
+- **data/** – Functions that call the back-end API (`index.js`). The mock files are left over from the front-end prototype.
 - **App.jsx** – Application routing and route protection.
-- **server/config/** – Back-end configuration, including the MongoDB connection.
+- **server/config/** – MongoDB connection (`db.js`) and AI settings (`ai.js`).
 - **server/controllers/** – Request handling and application logic.
-- **server/middleware/** – Authentication and authorization middleware.
+- **server/middleware/** – Authentication, role checks, file uploads, and the AI daily limit.
 - **server/models/** – Mongoose database models.
 - **server/routes/** – Express API route definitions.
-- **server/services/** – Supporting back-end services such as email delivery.
+- **server/services/** – Email delivery, file storage, flashcards, notifications, and the AI service (`services/ai/`).
+- **server/utils/** – Validation, scoring, and joining-code helpers.
 - **server/server.js** – Express server setup and application entry point.
 
 ## 6. How to Use
@@ -294,6 +316,14 @@ server/
 7. Suspend or reactivate user accounts.
 8. Delete test or unwanted user accounts where appropriate.
 
+### Verify Phase 5 Locally
+
+1. **Library and quiz:** As an educator, create a library and publish a quiz. As a student, join the library, take the quiz, and verify that the result is saved.
+2. **Comments and notifications:** Post a comment as the student. Check the educator’s notification bell, reply as the educator, then check the student’s bell.
+3. **Live Match:** Host a match from a published quiz as the educator. In a separate browser session, join as the student using the six-digit code. Finish the match and verify the student’s score and rank and the educator’s results and vote counts.
+4. **Support tickets:** Submit a ticket as the student. As an administrator, confirm it appears in Support Tickets and test forwarding or deleting it.
+5. **Advertisements:** Publish a test image as an administrator. Confirm it appears on the student and educator dashboards after refresh.
+
 ## 7. Test Accounts
 
 Authentication is connected to MongoDB Atlas rather than relying on the previous mock user accounts.
@@ -312,35 +342,18 @@ The following demo accounts can also be used to test the application:
 
 These accounts are intended for demonstration and testing purposes only.
 
-## 8. Development Status
+## 8. Phase 5 Integration Status
 
-Study Assist is currently being developed as part of **Milestone 5 – Back-End Integration**.
+Phase 5 connects the submitted React workflows to the Express API and MongoDB Atlas.
 
-Authentication and user management are integrated with an Express back-end and MongoDB Atlas.
-
-Implemented authentication and user-management functionality includes:
-
-- User registration.
-- Secure password hashing.
-- Email verification.
-- Verification email resending.
-- Login with JWT authentication.
-- Access and refresh tokens.
-- Failed-login attempt tracking.
-- Temporary account locking after repeated failed login attempts.
-- Role-based authorization.
-- Student, educator, and administrator roles.
-- User profile retrieval and updates.
-- Secure logout and refresh-token revocation.
-- Forgot-password email flow.
-- Secure password reset.
-- Single-use password-reset tokens.
-- Administrator user management.
-- Educator request approval and rejection.
-- User role changes.
-- Account suspension and reactivation.
-- User deletion.
-- Protected administrator routes.
+| Area | Phase 5 integration |
+|------|---------------------|
+| Accounts and administration | Registration, email verification, sign-in and session management, password reset, profiles, and administrator user management. |
+| Libraries, materials, and study tools | Library ownership and membership, joining codes, material management, flashcard sets, and AI-assisted study tools. |
+| Quizzes, comments, and analytics | Quiz creation and publishing, student attempts and saved results, comments and educator replies, and educator analytics. |
+| Live Match | Match creation from published quizzes, authenticated joining, timed answers, scoring, and separate student and educator results. |
+| Support tickets and advertisements | Persistent ticket submission and admin actions, plus image upload, publication, and saved advertisement history. |
+| Notifications | In-app alerts for quiz publication, comments and replies, tickets, and role changes, plus account-status emails. |
 
 ### Mock Data and Simulated Functionality
 
@@ -352,7 +365,7 @@ The presence of mock datasets in the repository does not mean that authenticatio
 
 ## 9. Back-End API
 
-The Study Assist back-end provides REST APIs for authentication, user profiles, and administrator user management.
+The Study Assist back end provides REST APIs for account management, learning content, quizzes, Live Match, support tickets, advertisements, and notifications.
 
 The default API base URL is:
 
@@ -497,32 +510,471 @@ Administrator routes use authentication and role-authorization middleware before
 
 Protected administrator operations include safeguards against unauthorized access and protected self-management actions.
 
-### User Profile
+### Library Routes
+
+Base path:
 
 ```text
-GET    /api/users/profile
-PUT    /api/users/profile
+/api/libraries
 ```
 
-Profile routes allow authenticated users to retrieve and update supported profile information.
+All library routes require a Bearer token from a student or educator. A library is accessible to its owner and its members.
 
-### Administrator User Management
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| POST | `/` | Create a library (a joining code is generated) | Bearer token |
+| GET | `/` | Get the user's owned and joined libraries | Bearer token |
+| GET | `/:id` | Get one library | Bearer token (owner or member) |
+| PATCH | `/:id` | Update the name, course code, or description | Bearer token (owner) |
+| DELETE | `/:id` | Delete the library and its materials, flashcards, and quizzes | Bearer token (owner) |
+| POST | `/join` | Join a library with its joining code | Bearer token (student) |
+| POST | `/:id/regenerate-code` | Generate a new joining code | Bearer token (owner) |
+| GET | `/:id/members` | Get the library members | Bearer token (owner) |
+| POST | `/:id/materials` | Upload a material | Bearer token (owner) |
+| GET | `/:id/materials` | Get the library materials | Bearer token (owner or member) |
+| POST | `/:id/flashcards` | Create a flashcard set | Bearer token (owner) |
+| GET | `/:id/flashcards` | Get the library flashcard sets | Bearer token (owner or member) |
+
+#### Create Library Example
+
+```json
+{
+  "name": "Biology 101",
+  "courseCode": "BIO101",
+  "description": "Notes and quizzes for the biology course"
+}
+```
+
+#### Join Library Example
+
+```json
+{
+  "joinCode": "<joining-code>"
+}
+```
+
+A library cannot be deleted if its quizzes have attempts, student comments, or live matches (`409`); otherwise its content is deleted with it.
+
+### Material Routes
+
+Base path:
 
 ```text
-GET     /api/admin/users
-PATCH   /api/admin/users/:id/approve-educator
-PATCH   /api/admin/users/:id/reject-educator
-PATCH   /api/admin/users/:id/role
-PATCH   /api/admin/users/:id/suspend
-PATCH   /api/admin/users/:id/reactivate
-DELETE  /api/admin/users/:id
+/api/materials
 ```
 
-Administrator routes are protected by authentication and administrator-role authorization.
+All material routes require a Bearer token from a student or educator. Materials are uploaded through `POST /api/libraries/:id/materials`.
 
-The user-list endpoint supports the search and filtering options implemented by the back-end.
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| GET | `/:id/download` | Download a material file | Bearer token (owner or member) |
+| PATCH | `/:id` | Rename a material | Bearer token (owner) |
+| PUT | `/:id/file` | Replace a material's file | Bearer token (owner) |
+| DELETE | `/:id` | Delete a material | Bearer token (owner) |
 
-> Detailed request parameters and response examples should match the final route and controller implementation.
+#### Upload Material Example
+
+This request uses `multipart/form-data`:
+
+```text
+name   Display name of the material
+file   PDF or DOCX file (up to 5 MB)
+```
+
+Files are stored in MongoDB GridFS.
+
+#### Rename Material Example
+
+```json
+{
+  "name": "Chapter 3 – Photosynthesis"
+}
+```
+
+### Flashcard Routes
+
+Base path:
+
+```text
+/api/flashcards
+```
+
+All flashcard routes require a Bearer token from a student or educator. Sets are created through `POST /api/libraries/:id/flashcards`; library members can view and study them, and only the library owner can change them.
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| GET | `/` | Get flashcard sets from all accessible libraries | Bearer token |
+| GET | `/:id` | Get one flashcard set with its cards | Bearer token (owner or member) |
+| PATCH | `/:id` | Update the set title or difficulty | Bearer token (owner) |
+| DELETE | `/:id` | Delete a flashcard set | Bearer token (owner) |
+| POST | `/:id/cards` | Add a card | Bearer token (owner) |
+| PATCH | `/:id/cards/:cardId` | Update a card | Bearer token (owner) |
+| DELETE | `/:id/cards/:cardId` | Delete a card | Bearer token (owner) |
+
+#### Create Flashcard Set Example
+
+```json
+{
+  "title": "Photosynthesis terms",
+  "difficulty": "medium",
+  "sourceFiles": ["chapter3.pdf"],
+  "cards": [
+    { "front": "Chlorophyll", "back": "The green pigment that absorbs light energy." }
+  ]
+}
+```
+
+A set can have up to 100 cards. Titles are up to 80 characters, card fronts up to 500, and backs up to 2000. Difficulty is `easy`, `medium`, or `hard`.
+
+#### Add Card Example
+
+```json
+{
+  "front": "Stroma",
+  "back": "The fluid inside the chloroplast, around the thylakoids."
+}
+```
+
+### Comment Routes
+
+Base path:
+
+```text
+/api/comments
+```
+
+All comment routes require a Bearer token from a student or educator. Students comment on questions from their latest submitted attempt of a quiz; the educator who owns the quiz replies.
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| GET | `/eligible-quizzes` | Get the quizzes and questions the student can comment on | Bearer token (student) |
+| GET | `/` | Get the user's comments (students: their own; educators: comments sent to them) | Bearer token |
+| POST | `/` | Post a comment on a quiz question | Bearer token (student) |
+| POST | `/:id/reply` | Reply to a comment | Bearer token (educator) |
+| PATCH | `/:id/resolve` | Mark a comment as resolved | Bearer token (educator) |
+
+#### Post Comment Example
+
+```json
+{
+  "quizId": "<quiz-id>",
+  "attemptId": "<attempt-id>",
+  "questionId": "<question-id>",
+  "text": "Why is option B wrong here?"
+}
+```
+
+#### Reply Example
+
+```json
+{
+  "text": "Option B describes the light reactions, not the Calvin cycle."
+}
+```
+
+Comments and replies can be up to 1000 characters.
+
+### Quiz Routes
+
+Base path:
+
+```text
+/api/quizzes
+```
+
+All quiz routes require a Bearer token from a student or educator. Only the library owner can create quizzes in a library, and only the quiz owner can edit, publish, delete, or view results. Library members see published quizzes only, without the correct answers.
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| GET | `/` | List quizzes in the user's libraries (optional `?libraryId=...`) | Bearer token |
+| POST | `/` | Create a draft quiz in a library | Bearer token (library owner) |
+| GET | `/:id/edit` | Get the full quiz with correct answers, for the editor | Bearer token (quiz owner) |
+| PATCH | `/:id` | Update the title, description, or availability dates | Bearer token (quiz owner) |
+| DELETE | `/:id` | Delete the quiz (archived instead if it has results) | Bearer token (quiz owner) |
+| PUT | `/:id/questions` | Save the draft: replace all questions (add, edit, delete, reorder) | Bearer token (quiz owner) |
+| POST | `/:id/questions/ai` | Add AI-generated questions kept by the owner (up to 30 at once) | Bearer token (quiz owner) |
+| POST | `/:id/publish` | Publish the quiz after it passes every check | Bearer token (quiz owner) |
+| POST | `/:id/unpublish` | Move the quiz back to draft (results are kept) | Bearer token (quiz owner) |
+| GET | `/:id/analytics` | Results summary, student results, and per-question analysis | Bearer token (quiz owner) |
+| GET | `/:id/analytics/export` | Download the results as a CSV file | Bearer token (quiz owner) |
+
+#### Create Quiz Example
+
+```json
+{
+  "libraryId": "<library-id>",
+  "title": "Photosynthesis Quiz",
+  "description": "Chapter 3 review"
+}
+```
+
+#### Save Questions Example
+
+```json
+{
+  "questions": [
+    {
+      "question": "Which organelle carries out photosynthesis?",
+      "options": ["Mitochondria", "Chloroplast", "Nucleus", "Ribosome"],
+      "correctAnswer": 1,
+      "explanation": "Chloroplasts contain chlorophyll, which captures light energy.",
+      "timeLimitSeconds": 30,
+      "points": 1
+    }
+  ]
+}
+```
+
+Each question needs 2 or 4 different options, `correctAnswer` as the index of the right option, a time limit between 5 and 300 seconds, and 1 to 100 points. A quiz needs a title and at least one question before it can be published.
+
+#### Update Settings Example
+
+```json
+{
+  "description": "Chapter 3 review: light reactions and the Calvin cycle",
+  "availableUntil": "2026-12-31T23:59:00.000Z"
+}
+```
+
+The analytics and export routes accept optional `from`, `to`, `search`, `sort`, and `order` query parameters.
+
+### Quiz Attempt Routes
+
+Base path:
+
+```text
+/api/attempts
+```
+
+All attempt routes require a Bearer token from a student or educator who can access the quiz. Each question has its own time limit, and attempts move forward only.
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| POST | `/` | Start an attempt, or resume the open one at the same question | Bearer token |
+| GET | `/` | List the user's attempts (optional `?quizId=...`) | Bearer token |
+| GET | `/summary` | Total points and the five most recent scores (for the dashboard) | Bearer token |
+| GET | `/:id` | Get an attempt; submitted attempts include the scored answers | Bearer token (attempt owner) |
+| PATCH | `/:id/answers` | Save answers and move to the next question | Bearer token (attempt owner) |
+| POST | `/:id/submit` | Submit the attempt; the server calculates the score | Bearer token (attempt owner) |
+
+#### Start Attempt Example
+
+```json
+{
+  "quizId": "<quiz-id>"
+}
+```
+
+#### Save Answers Example
+
+```json
+{
+  "answers": [
+    { "questionId": "<question-id>", "selected": 1 }
+  ],
+  "currentQuestionIndex": 1
+}
+```
+
+Answers to questions before the current one cannot be changed.
+
+#### Submit Attempt Example
+
+```json
+{
+  "answers": [
+    { "questionId": "<question-id>", "selected": 0 }
+  ]
+}
+```
+
+A submitted attempt returns the score, maximum score, percentage, and each question with the correct answer and explanation.
+
+### AI Routes
+
+Base path:
+
+```text
+/api/ai
+```
+
+All AI routes require a Bearer token from a student or educator. Generation and tutor requests count toward a daily limit per user (`AI_DAILY_LIMIT_PER_USER`, default 30). The AI routes return generated content and do not save quizzes or flashcards; saving is done through the quiz and flashcard routes.
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| POST | `/quiz` | Generate multiple-choice questions from uploaded files | Bearer token |
+| POST | `/flashcards` | Generate flashcards from uploaded files | Bearer token |
+| POST | `/chat` | Start a tutor chat about an answered question in a submitted attempt | Bearer token (attempt owner) |
+| GET | `/chat/:id` | Get a saved tutor chat | Bearer token (chat owner) |
+| POST | `/chat/:id/messages` | Send a follow-up button or typed question | Bearer token (chat owner) |
+
+#### Generate Questions or Flashcards Example
+
+These requests use `multipart/form-data`:
+
+```text
+files        PDF or DOCX files (up to 5 files, 20 MB each)
+count        1–20 questions, or 1–30 flashcards
+difficulty   easy | medium | hard
+focus        optional: factual, conceptual, procedural, metacognitive
+note         optional, up to 150 characters
+```
+
+Each generated question includes a `sourceQuote` from the material and a suggested `timeLimitSeconds`.
+
+#### Start Tutor Chat Example
+
+```json
+{
+  "attemptId": "<attempt-id>",
+  "questionId": "<question-id>"
+}
+```
+
+The attempt must be submitted and the question answered. The first reply explains the correct answer.
+
+#### Tutor Follow-Up Example
+
+```json
+{
+  "mode": "question",
+  "message": "Why is the stroma used instead of the thylakoid?"
+}
+```
+
+Supported modes are `simpler`, `example`, `why-wrong`, `quiz-me`, and `question` (a typed message of up to 300 characters). Each chat allows 5 follow-ups.
+
+### Live Match Routes
+
+Base path:
+
+```text
+/api/live-matches
+```
+
+All live match routes require a Bearer token. Educators host matches from their published quizzes; students join with a 6-digit code. These routes return `ok: true` on success and `ok: false` with an `error` code on failure.
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| GET | `/hostable-quizzes` | Get the educator's published quizzes that can be hosted | Bearer token (educator) |
+| POST | `/` | Create a match from a quiz (a join code is generated) | Bearer token (educator) |
+| POST | `/join` | Join a match with its code | Bearer token |
+| GET | `/:id` | Get the match and its players | Bearer token (host or player) |
+| DELETE | `/:id/players/me` | Leave a match | Bearer token (player) |
+| POST | `/:id/cancel` | Cancel a match | Bearer token (educator, host) |
+| POST | `/:id/start` | Start the match | Bearer token (educator, host) |
+| GET | `/:id/current-question` | Get the current question and the time left | Bearer token (host or player) |
+| POST | `/:id/answers` | Answer the current question | Bearer token (student, player) |
+| POST | `/:id/progress` | Move to the next question or finish the match | Bearer token (educator, host) |
+| GET | `/:id/results` | Get the results (host: standings and votes per question; player: own points and rank) | Bearer token (host or player) |
+
+#### Create Match Example
+
+```json
+{
+  "quizId": "<quiz-id>"
+}
+```
+
+#### Join Match Example
+
+```json
+{
+  "code": "640271"
+}
+```
+
+#### Answer Example
+
+```json
+{
+  "questionId": "<question-id>",
+  "optionIndex": 1
+}
+```
+
+#### Progress Example
+
+```json
+{
+  "action": "next",
+  "questionIndex": 0
+}
+```
+
+`action` is `next` or `finish`. Answers are accepted only before the question's time runs out.
+
+### Support Ticket Routes
+
+Base path:
+
+```text
+/api/tickets
+```
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| POST | `/` | Submit a problem report | Bearer token |
+| GET | `/` | Get all support tickets | Bearer token (admin) |
+| DELETE | `/:id` | Delete a ticket | Bearer token (admin) |
+| POST | `/:id/send-to-developer` | Forward a ticket to the developers | Bearer token (admin) |
+
+#### Submit Ticket Example
+
+```json
+{
+  "category": "Technical Problem",
+  "subject": "Quiz timer skipped a question",
+  "description": "The timer moved on before I picked an answer on question 3."
+}
+```
+
+Categories are `Technical Problem`, `Account Problem`, `Content Problem`, and `Other`. The response includes the new ticket ID.
+
+### Notification Routes
+
+Base path:
+
+```text
+/api/notifications
+```
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| GET | `/` | Get the user's notifications, newest first | Bearer token |
+| DELETE | `/:id` | Dismiss a notification | Bearer token (recipient) |
+
+### Advertisement Routes
+
+Base paths:
+
+```text
+/api/admin/advertisements
+/api/advertisements
+```
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| GET | `/api/admin/advertisements` | Get all advertisements | Bearer token (admin) |
+| POST | `/api/admin/advertisements` | Create an advertisement | Bearer token (admin) |
+| PUT | `/api/admin/advertisements/:id/media` | Upload the advertisement image | Bearer token (admin) |
+| PUT | `/api/admin/advertisements/:id/publish` | Show the advertisement on dashboards | Bearer token (admin) |
+| GET | `/api/admin/advertisements/history` | Get the publishing history | Bearer token (admin) |
+| DELETE | `/api/admin/advertisements/active` | Stop showing the current advertisement | Bearer token (admin) |
+| DELETE | `/api/admin/advertisements/:id` | Delete an advertisement | Bearer token (admin) |
+| GET | `/api/advertisements/active` | Get the advertisement currently shown | Bearer token |
+| GET | `/api/advertisements/:id/media` | Get an advertisement image | Bearer token |
+
+#### Create Advertisement Example
+
+```json
+{
+  "title": "KFUPM Career Fair",
+  "sponsor": "Career Center"
+}
+```
+
+The image is uploaded as the raw request body with `Content-Type: image/png` or `image/jpeg` (up to 5 MB). An advertisement must have an image before it can be published.
 
 ## 10. Security and Authentication
 

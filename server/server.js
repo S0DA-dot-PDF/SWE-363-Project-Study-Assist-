@@ -1,6 +1,4 @@
 import "dotenv/config";
-import fs from "fs";
-import path from "path";
 import express from "express";
 import cors from "cors";
 import connectDB from "./config/db.js";
@@ -18,7 +16,6 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import quizAttemptRoutes from "./routes/quizAttemptRoutes.js";
-import commentRoutes from "./routes/commentRoutes.js";
 
 const app = express();
 
@@ -62,9 +59,6 @@ app.use("/api/materials", materialRoutes);
 // Flashcard routes
 app.use("/api/flashcards", flashcardRoutes);
 
-// Comment and reply routes
-app.use("/api/comments", commentRoutes);
-
 // Health check route
 app.get("/api/health", (req, res) => {
   res.status(200).json({
@@ -74,16 +68,6 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/ai", aiRoutes); 
-
-// Deployed site: after "npm run build", this server also serves the React pages from dist/
-const siteFolder = path.resolve("dist");
-if (fs.existsSync(siteFolder)) {
-  app.use(express.static(siteFolder));
-  app.use((req, res, next) => {
-    if (req.method !== "GET" || req.path.startsWith("/api")) return next();
-    res.sendFile(path.join(siteFolder, "index.html")); // React Router handles the page
-  });
-}
 
 // Start the server
 app.listen(PORT, () => {
