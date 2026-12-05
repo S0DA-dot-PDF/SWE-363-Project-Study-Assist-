@@ -279,8 +279,8 @@ export default function UserManagement() {
           >
             <input
               type="search"
-              aria-label="Search by name, email or KFUPM ID"
-              placeholder="Search name, email or KFUPM ID"
+              aria-label="Search by name, email or ID"
+              placeholder="Search name, email or ID"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -326,7 +326,7 @@ export default function UserManagement() {
                   <tr>
                     <th>Name</th>
                     <th>Email</th>
-                    <th>KFUPM ID</th>
+                    <th>ID</th>
                     <th>Role</th>
                     <th>Status</th>
                     <th>Action</th>
@@ -404,7 +404,7 @@ export default function UserManagement() {
               <dt>Email</dt>
               <dd>{selected.email}</dd>
 
-              <dt>KFUPM ID</dt>
+              <dt>ID</dt>
               <dd>{selected.id || "Not provided"}</dd>
 
               <dt>Role</dt>

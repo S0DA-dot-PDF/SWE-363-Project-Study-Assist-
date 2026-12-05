@@ -16,7 +16,7 @@ import CreateLibrary from "./pages/user/library/CreateLibrary";
 import LibraryDetails from "./pages/user/library/LibraryDetails";
 import UploadMaterial from "./pages/user/library/UploadMaterial";
 import CreateMenu from "./pages/user/library/CreateMenu";
-import AISummaries from "./pages/user/student/AISummaries";
+import TutorChat from "./pages/user/student/TutorChat";
 import QuestionEditor from "./pages/user/quiz/QuestionEditor";
 import QuizAnalytics from "./pages/user/educator/QuizAnalytics";
 import SupportTickets from "./pages/admin/SupportTickets.jsx";
@@ -32,7 +32,6 @@ import HostLobby from "./pages/user/live/hostLobby";
 import HostQuestion from "./pages/user/live/hostQuestion";
 import HostLeaderboard from "./pages/user/live/hostLeaderboard";
 import UserManagement from "./pages/admin/UserManagement";
-import MyQuizzes from "./pages/user/student/MyQuizzes";
 import AdvertisementManagement from "./pages/admin/AdvertisementManagement";
 import CreateFlashcards from "./pages/user/flashcards/createFlashcards";
 import GeneratingFlashcards from "./pages/user/flashcards/generatingFlashcards";
@@ -118,7 +117,7 @@ function App() {
         <Route path="/live/:matchId/host/play" element={<ProtectedRoute><HostQuestion /></ProtectedRoute>} />
         <Route path="/live/:matchId/host/results" element={<ProtectedRoute><HostLeaderboard /></ProtectedRoute>} />
         <Route
-          path="/quizzes/create"
+          path="/libraries/:id/quizzes/create"
           element={
               <ProtectedRoute>
               <CreateQuiz />
@@ -127,29 +126,60 @@ function App() {
         />
 
         <Route
-          path="/quizzes/generated"
+          path="/quizzes/:id/play"
           element={
               <ProtectedRoute>
               <GeneratedQuiz />
               </ProtectedRoute>
           }
         />
+        <Route
+          path="/quizzes/:id/preview"
+          element={
+              <ProtectedRoute>
+              <GeneratedQuiz preview />
+              </ProtectedRoute>
+          }
+        />
 
         <Route
-          path="/quizzes/results"
+          path="/attempts/:id/results"
           element={
               <ProtectedRoute>
               <QuizResults />
             </ProtectedRoute>
              }
         />
-        <Route path="/libraries" element={<MyLibraries />} />
-        <Route path="/libraries/join" element={<JoinLibrary />} />
-        <Route path="/libraries/create" element={<CreateLibrary />} />
-        <Route path="/libraries/:id" element={<LibraryDetails />} />
-        <Route path="/libraries/:id/upload" element={<UploadMaterial />} />
-        <Route path="/libraries/:id/create" element={<CreateMenu />} />
-        <Route path="/summaries" element={<AISummaries />} />
+        <Route
+          path="/libraries"
+          element={<ProtectedRoute><MyLibraries /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/join"
+          element={<ProtectedRoute><JoinLibrary /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/create"
+          element={<ProtectedRoute><CreateLibrary /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/:id"
+          element={<ProtectedRoute><LibraryDetails /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/:id/upload"
+          element={<ProtectedRoute><UploadMaterial /></ProtectedRoute>}
+        />
+
+        <Route
+          path="/libraries/:id/create"
+          element={<ProtectedRoute><CreateMenu /></ProtectedRoute>}
+        />
+        <Route path="/tutor/:chatId" element={<ProtectedRoute><TutorChat /></ProtectedRoute>} />
         <Route path="/libraries/:id/flashcards/create" element={<ProtectedRoute><CreateFlashcards /></ProtectedRoute>} />
         <Route path="/libraries/:id/flashcards/generating" element={<ProtectedRoute><GeneratingFlashcards /></ProtectedRoute>} />
         <Route path="/flashcards/:id/study" element={<ProtectedRoute><StudyFlashcards /></ProtectedRoute>} />
@@ -157,8 +187,8 @@ function App() {
         <Route path="/my-flashcards" element={<ProtectedRoute><MyFlashcards /></ProtectedRoute>} />
 
        <Route
-         path="/quizzes/editor"
-         element={<EducatorRoute><QuestionEditor /></EducatorRoute>}
+         path="/quizzes/:id/edit"
+         element={<ProtectedRoute><QuestionEditor /></ProtectedRoute>}
        />
 
        <Route
@@ -167,27 +197,17 @@ function App() {
        />
 
        <Route
-         path="/educator/analytics"
-         element={<EducatorRoute><QuizAnalytics /></EducatorRoute>}
+         path="/quizzes/:id/analytics"
+         element={<ProtectedRoute><QuizAnalytics /></ProtectedRoute>}
        />
-
-        <Route
-        path="/admin-dashboard"
-        element={
-          <ProtectedRoute>
-            <AdminDashboard />
-          </ProtectedRoute>
-        }
-        />
-        <Route
-          path="/my-quizzes"
+       <Route
+          path="/admin/users"
           element={
-            <ProtectedRoute>
-              <MyQuizzes />
-            </ProtectedRoute>
+            <AdminRoute>
+              <UserManagement />
+            </AdminRoute>
           }
         />
-       <Route path="/admin/users" element={<UserManagement />} />
        <Route
          path="/comments"
          element={<ProtectedRoute><Comments /></ProtectedRoute>}

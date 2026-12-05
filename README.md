@@ -1,12 +1,13 @@
 # SWE-363-Project-Study-Assist-
-This is the group project github
 
+This is the group project GitHub repository.
 
 # Study Assist
 
-**SWE 363 – Web Engineering | Milestone 4: Front-End Prototype**
+**SWE 363 – Web Engineering | Milestone 5: Back-End Integration**
 
-here is the link to the google drive with all the documentation files: https://drive.google.com/drive/folders/1HsNHO6w32Jh5cBLam6g9L-5Blbzscl5s?usp=sharing
+Here is the link to the Google Drive with all the documentation files:  
+https://drive.google.com/drive/folders/1HsNHO6w32Jh5cBLam6g9L-5Blbzscl5s?usp=sharing
 
 ## 1. Project Overview
 
@@ -20,7 +21,7 @@ This project is developed as part of SWE 363 – Web Engineering at King Fahd Un
 
 ## 2. Main Features
 
-The following features describe the overall project scope. Some are implemented in the current front-end prototype, while others are planned or still under development.
+The following features describe the overall project scope. Some features are connected to the back-end, while other project components may still use mock data or simulated functionality during development.
 
 ### Student Features
 
@@ -52,14 +53,21 @@ The following features describe the overall project scope. Some are implemented 
 - Search and manage user accounts.
 - Approve or reject educator requests.
 - Change user roles and account statuses.
+- Suspend and reactivate user accounts.
+- Delete user accounts.
 - Review and manage support tickets.
 - Manage advertisements displayed in the application.
 
 ### Shared Features
 
 - User registration and login.
+- Email verification.
+- Resend email verification links.
+- Forgot-password and password-reset functionality.
+- Role-based authentication and authorization.
 - Role-based dashboards.
-- Profile management.
+- User profile management.
+- Secure logout.
 - Form validation and feedback messages.
 - Navigation between application features.
 
@@ -74,17 +82,26 @@ The following features describe the overall project scope. Some are implemented 
 | Vite | Development server and build tool |
 | React Router | Client-side navigation |
 | Lucide React | Interface icons |
+| Node.js | Back-end runtime environment |
+| Express.js | Back-end API and routing |
+| MongoDB Atlas | Cloud database |
+| Mongoose | MongoDB object modeling |
+| JSON Web Token (JWT) | Authentication and authorization |
+| bcrypt | Password hashing |
+| Nodemailer | Email verification and password reset emails |
 | Git & GitHub | Version control and team collaboration |
 
 ## 4. Installation and Setup
 
 ### Prerequisites
 
-Install the following software before running the project:
+Install or prepare the following before running the project:
 
 - Node.js and npm
 - Git
 - A code editor, such as Visual Studio Code
+- Access to the project's MongoDB Atlas development database
+- Gmail SMTP credentials for authentication-related emails
 
 ### Installation Steps
 
@@ -106,17 +123,59 @@ cd <project-folder>
 npm install
 ```
 
-**Step 4: Start the development server**
+### Environment Variables
+
+Create a `.env` file in the project root using `.env.example` as a reference.
+
+The back-end uses environment variables including:
+
+```text
+PORT
+MONGODB_URI
+JWT_SECRET
+JWT_EXPIRES_IN
+JWT_REFRESH_SECRET
+JWT_REFRESH_EXPIRES_IN
+EMAIL_HOST
+EMAIL_PORT
+EMAIL_USER
+EMAIL_PASS
+CLIENT_URL
+```
+
+Use the values provided for the development environment where appropriate.
+
+Do not commit the `.env` file, MongoDB credentials, JWT secrets, Gmail App Passwords, or any other real credentials to GitHub.
+
+**Step 4: Start the back-end server**
+
+```bash
+npm run server
+```
+
+The API runs by default at:
+
+```text
+http://localhost:5001
+```
+
+A successful startup should connect the application to MongoDB Atlas.
+
+**Step 5: Start the front-end development server**
+
+Open another terminal and run:
 
 ```bash
 npm run dev
 ```
 
-**Step 5: Open the application**
+**Step 6: Open the application**
 
-Open the local URL displayed in the terminal, typically:
+Open the local URL displayed by Vite, typically:
 
-`http://localhost:5173`
+```text
+http://localhost:5173
+```
 
 ### Build for Production
 
@@ -134,7 +193,7 @@ npm run preview
 
 ## 5. Project Structure
 
-The project organizes its React pages according to functionality and user roles.
+The project organizes its React pages according to functionality and user roles. The back-end is organized separately under the `server` directory.
 
 ```text
 src/
@@ -148,18 +207,28 @@ src/
 │   │   ├── live/
 │   │   ├── student/
 │   │   └── educator/
-│   └── admin/
-├── data/
-│   ├── index.js
-│   ├── mockUsers.js
-│   ├── mockLibraries.js
-│   └── mockContent.js
+│   ├── admin/
+│   └── data/
+│       ├── index.js
+│       ├── mockUsers.js
+│       ├── mockLibraries.js
+│       └── mockContent.js
 └── App.jsx
+
+server/
+├── config/
+├── controllers/
+├── middleware/
+├── models/
+├── routes/
+├── services/
+├── utils/
+└── server.js
 ```
 
 ### Folder Descriptions
 
-- **public/** – Landing page, login, registration, and authentication-related screens.
+- **public/** – Landing page, login, registration, email verification, and password-reset screens.
 - **shared/** – Dashboards, profiles, comments, and problem reporting.
 - **library/** – Library creation, joining, management, and material uploads.
 - **quiz/** – Quiz creation, editing, participation, and results.
@@ -167,91 +236,310 @@ src/
 - **live/** – Live quiz participation and hosting.
 - **student/** – Student-specific study tools.
 - **educator/** – Educator-specific publishing and analytics.
-- **admin/** – Administrative management.
-- **data/** – Mock datasets and functions used by the prototype.
-- **App.jsx** – Application routing and navigation configuration.
+- **admin/** – Administrative dashboards and management interfaces.
+- **data/** – Shared data-access functions and mock datasets used by project features that are not yet connected to their back-end services.
+- **App.jsx** – Application routing and route protection.
+- **server/config/** – Back-end configuration, including the MongoDB connection.
+- **server/controllers/** – Request handling and application logic.
+- **server/middleware/** – Authentication and authorization middleware.
+- **server/models/** – Mongoose database models.
+- **server/routes/** – Express API route definitions.
+- **server/services/** – Supporting back-end services such as email delivery.
+- **server/server.js** – Express server setup and application entry point.
 
 ## 6. How to Use
 
 ### Student
 
-1. Log in using a student account.
-2. Open the Student Dashboard.
-3. Create a personal library or join an existing library using a joining code.
-4. Access the library's available educational materials.
-5. Open quizzes or flashcards to study.
-6. Use available study tools and review quiz results.
+1. Create an account using the Sign Up page.
+2. Verify the registered email address using the verification email.
+3. Log in using the verified account.
+4. Open the Student Dashboard.
+5. Create a personal library or join an existing library using a joining code.
+6. Access available educational materials.
+7. Open quizzes or flashcards to study.
+8. Use available study tools and review quiz results.
+9. Open the profile page to view account information.
+10. Log out when finished.
 
 ### Educator
 
-1. Log in using an approved educator account.
-2. Open the Educator Dashboard.
-3. Create an educational library.
-4. Share the library joining code with students.
-5. Upload educational materials.
-6. Create and manage quizzes and flashcards.
-7. Use available publishing, live-match, and analytics features.
+1. Create an account and request educator access.
+2. Verify the registered email address.
+3. Wait for an administrator to approve the educator request.
+4. Log in using the approved educator account.
+5. Open the Educator Dashboard.
+6. Create an educational library.
+7. Share the library joining code with students.
+8. Upload educational materials.
+9. Create and manage quizzes and flashcards.
+10. Use available publishing, live-match, and analytics features.
 
 ### Administrator
 
 1. Log in using an administrator account.
 2. Open the Admin Dashboard.
 3. Navigate to User Management, Support Tickets, or Advertisements.
-4. Use the available administrative controls.
+4. Search and review registered users.
+5. Approve or reject educator requests.
+6. Change user roles where appropriate.
+7. Suspend or reactivate user accounts.
+8. Delete test or unwanted user accounts where appropriate.
 
-**Note:** Some workflows are still being developed and may not yet be fully accessible.
+## 7. Test Accounts
 
-## 7. Demo Accounts
+Authentication is connected to MongoDB Atlas rather than relying on the previous mock user accounts.
 
-The prototype includes mock accounts for testing the different user roles.
+Test accounts can be created through the Sign Up page and verified through the email-verification flow.
 
-| Role | Email | Password |
-|------|-------|----------|
-| Student | student@example.com | Password1 |
-| Educator | educator@example.com | Password1 |
-| Administrator | admin@example.com | Password1 |
+Administrator roles are managed through the database and the application's administrator user-management functionality.
 
-These credentials are for demonstration purposes only and are defined in the project's mock user data.
-
-They must not be used as production credentials.
+Real passwords, database credentials, JWT secrets, email credentials, access tokens, refresh tokens, and other sensitive information must not be committed to the repository.
 
 ## 8. Development Status
 
-Study Assist is currently being developed as part of **Milestone 4 – Front-End Prototype**.
+Study Assist is currently being developed as part of **Milestone 5 – Back-End Integration**.
 
-The current development focuses on:
+Authentication and user management are integrated with an Express back-end and MongoDB Atlas.
 
-- Building interactive React pages.
-- Implementing navigation between application screens.
-- Demonstrating user flows for different roles.
-- Adding input validation and user feedback.
-- Supporting responsive layouts.
-- Using mock data to simulate application behavior.
+Implemented authentication and user-management functionality includes:
+
+- User registration.
+- Secure password hashing.
+- Email verification.
+- Verification email resending.
+- Login with JWT authentication.
+- Access and refresh tokens.
+- Failed-login attempt tracking.
+- Temporary account locking after repeated failed login attempts.
+- Role-based authorization.
+- Student, educator, and administrator roles.
+- User profile retrieval and updates.
+- Secure logout and refresh-token revocation.
+- Forgot-password email flow.
+- Secure password reset.
+- Single-use password-reset tokens.
+- Administrator user management.
+- Educator request approval and rejection.
+- User role changes.
+- Account suspension and reactivation.
+- User deletion.
+- Protected administrator routes.
 
 ### Mock Data and Simulated Functionality
 
-The prototype uses mock data and simulated operations instead of a fully integrated backend.
+Some project features outside authentication and user management may still use mock data or simulated operations while their back-end integration is under development.
 
-Mock datasets include users, libraries, educational materials, quizzes, and flashcard sets.
+These may include libraries, educational content, quizzes, flashcards, live matches, and other features depending on the current integration status of each team component.
 
-Some operations are simulated to demonstrate front-end interactions. For example, library creation and joining may update temporary in-memory data that resets when the application reloads.
+The presence of mock datasets in the repository does not mean that authentication and administrator user management still depend on mock users. Those features are connected to the back-end and MongoDB Atlas.
 
-AI-related functionality and other backend-dependent features are part of the planned application scope and should not be assumed to be connected to live services.
+## 9. Back-End API
 
-**The current application is a front-end prototype, not a production-ready system.**
+The Study Assist back-end provides REST APIs for authentication, user profiles, and administrator user management.
 
-## 9. Team Members
+The default API base URL is:
+
+```text
+http://localhost:5001
+```
+
+### Authentication Routes
+
+Base path:
+
+```text
+/api/auth
+```
+
+| Method | Endpoint | Description | Authentication |
+|--------|----------|-------------|----------------|
+| POST | `/register` | Create a new user account | No |
+| GET | `/verify-email?token=...` | Verify a user's email address | No |
+| POST | `/resend-verification` | Send a new email verification link | No |
+| POST | `/login` | Authenticate a user | No |
+| GET | `/me` | Get the currently authenticated user | Bearer token |
+| POST | `/refresh` | Generate a new access token | Refresh token |
+| POST | `/logout` | Log out and revoke the current refresh session | Bearer token |
+| POST | `/forgot-password` | Request a password-reset email | No |
+| POST | `/reset-password?token=...` | Reset a password using a reset token | No |
+
+#### Register Example
+
+```json
+{
+  "fullName": "Test Student",
+  "email": "student@example.com",
+  "password": "Study123",
+  "confirmPassword": "Study123",
+  "requestEducator": false
+}
+```
+
+#### Login Example
+
+```json
+{
+  "email": "student@example.com",
+  "password": "Study123"
+}
+```
+
+Successful login returns the authenticated user together with the access and refresh tokens required by the authentication flow.
+
+#### Resend Verification Example
+
+```json
+{
+  "email": "student@example.com"
+}
+```
+
+#### Forgot Password Example
+
+```json
+{
+  "email": "student@example.com"
+}
+```
+
+For security, the forgot-password endpoint returns a generic response rather than revealing whether an email address is registered.
+
+#### Reset Password Example
+
+```json
+{
+  "password": "NewStudy123",
+  "confirmPassword": "NewStudy123"
+}
+```
+
+The reset token is provided through the `token` query parameter in the password-reset link.
+
+### User Profile Routes
+
+Base path:
+
+```text
+/api/users
+```
+
+All profile routes require authentication.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/profile` | Retrieve the authenticated user's profile |
+| PUT | `/profile` | Update supported profile information |
+
+Authenticated requests include the access token in the request header:
+
+```text
+Authorization: Bearer <access-token>
+```
+
+### Administrator Routes
+
+Base path:
+
+```text
+/api/admin
+```
+
+All routes in this section require both authentication and the `admin` role.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/users` | Get, search, and filter users |
+| PATCH | `/users/:id/approve-educator` | Approve an educator request |
+| PATCH | `/users/:id/reject-educator` | Reject an educator request |
+| PATCH | `/users/:id/role` | Change a user's role |
+| PATCH | `/users/:id/suspend` | Suspend a user account |
+| PATCH | `/users/:id/reactivate` | Reactivate a suspended account |
+| DELETE | `/users/:id` | Delete a user account |
+
+The user-list endpoint supports optional search and filtering parameters implemented by the administrator controller.
+
+#### Change Role Example
+
+```json
+{
+  "role": "educator"
+}
+```
+
+Supported roles are:
+
+```text
+student
+educator
+admin
+```
+
+#### Administrator Authorization
+
+Administrator routes use authentication and role-authorization middleware before allowing access.
+
+Protected administrator operations include safeguards against unauthorized access and protected self-management actions.
+
+### User Profile
+
+```text
+GET    /api/users/profile
+PUT    /api/users/profile
+```
+
+Profile routes allow authenticated users to retrieve and update supported profile information.
+
+### Administrator User Management
+
+```text
+GET     /api/admin/users
+PATCH   /api/admin/users/:id/approve-educator
+PATCH   /api/admin/users/:id/reject-educator
+PATCH   /api/admin/users/:id/role
+PATCH   /api/admin/users/:id/suspend
+PATCH   /api/admin/users/:id/reactivate
+DELETE  /api/admin/users/:id
+```
+
+Administrator routes are protected by authentication and administrator-role authorization.
+
+The user-list endpoint supports the search and filtering options implemented by the back-end.
+
+> Detailed request parameters and response examples should match the final route and controller implementation.
+
+## 10. Security and Authentication
+
+The authentication system includes several security measures:
+
+- Passwords are hashed before storage.
+- JWT access tokens are used for authenticated requests.
+- Refresh tokens support session renewal.
+- Stored refresh tokens are protected and can be revoked.
+- Email verification is required before login.
+- Verification tokens are securely generated and expire.
+- Password-reset tokens are securely generated, hashed before storage, expire after a limited time, and cannot be reused after a successful reset.
+- Repeated failed login attempts can temporarily lock an account.
+- Suspended users are prevented from normal account access.
+- Administrator APIs require administrator authorization.
+- Administrators are prevented from performing protected self-management actions.
+- Protection is included to preserve at least one active administrator.
+- Sensitive configuration is stored in environment variables rather than source code.
+
+## 11. Team Members
 
 | Team Member | Responsibilities |
 |-------------|------------------|
 | [Juana] | [LIB-01 TO LIB-06, STU-01, STU-02 and ADM-02] |
-| [Zainab] | [Role: PUB-01 to PUB-06, SHR-01 to SHR-04, and ADM-01] |
-| [Layan] | [ QZ-01, QZ-02, QZ-03, QZ-04,QZ-05,QZ-06,QZ-07, EDU-01,EDU-02,ADM-03,ADM-04] |
+| Zainab | PUB-01 to PUB-06, SHR-01 to SHR-04, and ADM-01; implemented back-end authentication and user management integration, including MongoDB Atlas connection, user registration, email verification, login and JWT authentication, role-based authorization, account lockout, profile management, logout and refresh tokens, forgot/reset password, and administrator user management (educator approval/rejection, role changes, suspension/reactivation, and user deletion). |
+| [Layan] | [QZ-01, QZ-02, QZ-03, QZ-04, QZ-05, QZ-06, QZ-07, EDU-01, EDU-02, ADM-03, ADM-04] |
 | [Jude] | [the remaining components] |
 
 The project is developed collaboratively using Git and GitHub. Team members work on assigned components and contribute their changes to the shared repository.
 
-## 10. Additional Documentation
+## 12. Additional Documentation
+
+- **Google Drive Documentation:** See the project documentation link at the top of this README.
 - **AI Usage Declaration:** See `AI_USAGE.md`.
 - **Course:** SWE 363 – Web Engineering
 - **University:** King Fahd University of Petroleum and Minerals (KFUPM)

@@ -1,23 +1,18 @@
 import { mockLibraries } from "./mockLibraries";
-import { mockMaterials, mockQuizzes, mockFlashcardSets } from "./mockContent";
+import { mockMaterials } from "./mockContent";
 import { mockUsers } from "./mockUsers";
-
+import { API_BASE_URL } from "../../config/api.js";
 
 // Simulates network delay so Loading / Error states can be tested.
 const delay = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * LIB-01 / SHR-01
- * Returns every library the user owns or has joined.
- * Each item gets an `isOwner` flag so pages don't repeat the ownership rule.
- */
+// LIB-01 / SHR-01
+// Retrieve the authenticated user's owned and joined libraries
 export async function getLibrariesForUser(userId) {
-  await delay();
-  return mockLibraries
-    .filter((lib) => lib.ownerId === userId || lib.memberIds.includes(userId))
-    .map((lib) => ({ ...lib, isOwner: lib.ownerId === userId }));
-}
+  const data = await libraryRequest();
 
+  return data.libraries;
+}
 /**
  * LIB-02
  * Finds a library by its joining code (case-insensitive).
@@ -35,41 +30,34 @@ export async function getLibraryByCode(code, userId) {
   };
 }
 
-/**
- * LIB-02
- * Adds the user to a library. Throws if it doesn't exist or is closed.
- * Mock only: the change lives in memory and resets on page refresh.
- */
-export async function joinLibrary(libraryId, userId) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === libraryId);
-  if (!lib || !lib.acceptingMembers) throw new Error("Library unavailable");
-  if (!lib.memberIds.includes(userId)) lib.memberIds.push(userId);
+// LIB-02
+// Join a library using its joining code
+export async function joinLibrary(joinCode) {
+  const data = await libraryRequest("/join", {
+    method: "POST",
+    body: JSON.stringify({
+      joinCode,
+    }),
+  });
+
+  return data;
 }
-/**
- * LIB-03
- * Creates a library owned by `ownerId` and generates its joining code.
- * Mock only: the new library lives in memory and resets on page refresh.
- */
+// LIB-03
+// Create a persistent library in MongoDB
+export async function createLibrary(
+  ownerId,
+  { name, courseCode, description }
+) {
+  const data = await libraryRequest("", {
+    method: "POST",
+    body: JSON.stringify({
+      name,
+      courseCode,
+      description,
+    }),
+  });
 
-export async function createLibrary(ownerId, { name, courseCode, description }) {
-  await delay();
-
-  const cleanCourse = courseCode.trim().toUpperCase();
-
-  const library = {
-    id: Math.max(0, ...mockLibraries.map((l) => l.id)) + 1,
-    name: name.trim(),
-    courseCode: cleanCourse,
-    description: description.trim(),
-    ownerId,
-    memberIds: [],
-    joinCode: makeJoinCode(cleanCourse),
-    acceptingMembers: true,
-  };
-
-  mockLibraries.push(library);
-  return { ...library, isOwner: true };
+  return data.library;
 }
 
 // Removes every item matching `test` from an array, in place.
@@ -87,242 +75,671 @@ const makeJoinCode = (courseCode) => {
   return code;
 };
 
-/**
- * LIB-04
- * Returns one library with `isOwner`, or null if it doesn't exist
- * or the user is neither the owner nor a member.
- */
+// LIB-04
+// Retrieve a specific accessible library
 export async function getLibrary(id, userId) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === Number(id));
-  if (!lib) return null;
-  const isOwner = lib.ownerId === userId;
-  if (!isOwner && !lib.memberIds.includes(userId)) return null;
-  return { ...lib, isOwner };
+  try {
+    const data = await libraryRequest(
+      `/${encodeURIComponent(id)}`
+    );
+
+    return data.library;
+
+  } catch (error) {
+    if (error.status === 404) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
+// Retrieve real materials belonging to a library
 export async function getMaterials(libraryId) {
-  await delay(200);
-  return mockMaterials.filter((m) => m.libraryId === libraryId).map((m) => ({ ...m }));
+  const data = await materialRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/materials`
+  );
+
+  return data.materials;
 }
 
-export async function getQuizzes(libraryId) {
-  await delay(200);
-  return mockQuizzes.filter((q) => q.libraryId === libraryId).map((q) => ({ ...q }));
-}
+// ========================================
+// Flashcards API
+// ========================================
 
+// Reuse the existing authenticated JSON request helper
+const flashcardRequest = (url, options = {}) => {
+  return materialRequest(url, options);
+};
+
+// Retrieve flashcard sets belonging to a library
+// Accessible to the owner and joined members
 export async function getFlashcardSets(libraryId) {
-  await delay(200);
-  return mockFlashcardSets.filter((f) => f.libraryId === libraryId).map((f) => ({ ...f }));
+  const data = await flashcardRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/flashcards`
+  );
+
+  return data.flashcardSets;
 }
 
+// Retrieve sets from all owned and joined libraries
 export async function getFlashcardSetsForUser(userId) {
-  await delay(200);
-const accessibleLibraries = mockLibraries.filter(
-    (library) => String(library.ownerId) === String(userId)
-  );
-  const librariesById = new Map(accessibleLibraries.map((library) => [library.id, library]));
+  const data = await flashcardRequest("/flashcards");
 
-  return mockFlashcardSets
-    .filter((set) => librariesById.has(set.libraryId))
-    .map((set) => {
-      const library = librariesById.get(set.libraryId);
-      return {
-        ...set,
-        libraryName: library.name,
-        courseCode: library.courseCode,
-      };
-    });
+  return data.flashcardSets;
 }
 
+// Retrieve a specific set and its cards
 export async function getFlashcardSet(id, userId) {
-  await delay(200);
-  const set = mockFlashcardSets.find((item) => String(item.id) === String(id));
-  if (!set) return null;
+  try {
+    const data = await flashcardRequest(
+      `/flashcards/${encodeURIComponent(id)}`
+    );
 
-  const library = mockLibraries.find((item) => item.id === set.libraryId);
-  if (!library) return null;
-  const hasAccess = String(library.ownerId) === String(userId);
-  if (!hasAccess) return null;
+    return data.flashcardSet;
 
-  return {
-    ...set,
-    libraryName: library.name,
-    courseCode: library.courseCode,
-  };
+  } catch (error) {
+    if (error.status === 404) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
-export async function deleteFlashcardSet(id) {
-  await delay(200);
-  removeWhere(mockFlashcardSets, (set) => String(set.id) === String(id));
-}
-
-/** Educator view: the members of a library. Names are placeholders for now. */
-export async function getMembers(libraryId) {
-  await delay(200);
-  const lib = mockLibraries.find((l) => l.id === libraryId);
-  if (!lib) return [];
-  return lib.memberIds.map((memberId) => ({ id: memberId, name: `Student ${memberId}` }));
-}
-
-export async function renameMaterial(materialId, name) {
-  await delay(200);
-  const m = mockMaterials.find((x) => x.id === materialId);
-  if (!m) throw new Error("NOT_FOUND");
-  m.name = name.trim();
-}
-
-/** Mock replace: only the file name changes, there is no real file. */
-export async function replaceMaterial(materialId, fileName) {
-  await delay(200);
-  const m = mockMaterials.find((x) => x.id === materialId);
-  if (!m) throw new Error("NOT_FOUND");
-  m.fileName = fileName;
-  m.uploadedAt = new Date().toISOString().slice(0, 10);
-}
-
-export async function deleteMaterial(materialId) {
-  await delay(200);
-  removeWhere(mockMaterials, (m) => m.id === materialId);
-}
-
-/** Edits name / course code / description. Throws "DUPLICATE_NAME" if the user already has that name. */
-export async function updateLibrary(id, userId, { name, courseCode, description }) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === id);
-  if (!lib) throw new Error("NOT_FOUND");
-  const clean = name.trim();
-  const duplicate = mockLibraries.some(
-    (l) =>
-      l.id !== id &&
-      (l.ownerId === userId || l.memberIds.includes(userId)) &&
-      l.name.trim().toLowerCase() === clean.toLowerCase()
+// Create and save a flashcard set
+export async function createFlashcardSet(libraryId, fields) {
+  const data = await flashcardRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/flashcards`,
+    {
+      method: "POST",
+      body: JSON.stringify(fields),
+    }
   );
-  if (duplicate) throw new Error("DUPLICATE_NAME");
-  lib.name = clean;
-  lib.courseCode = courseCode.trim().toUpperCase();
-  lib.description = description.trim();
-  return { name: lib.name, courseCode: lib.courseCode, description: lib.description };
+
+  return data.flashcardSet;
 }
 
-/** Deletes the library and everything inside it. */
+// Update flashcard set metadata (owner only)
+export async function updateFlashcardSet(id, updates) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+// Delete an entire flashcard set (owner only)
+export async function deleteFlashcardSet(id) {
+  await flashcardRequest(
+    `/flashcards/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  return true;
+}
+
+// Add a card to a flashcard set (owner only)
+export async function addFlashcard(setId, card) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(setId)}/cards`,
+    {
+      method: "POST",
+      body: JSON.stringify(card),
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+// Edit an individual flashcard (owner only)
+export async function updateFlashcard(
+  setId,
+  cardId,
+  card
+) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(setId)}/cards/${encodeURIComponent(cardId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(card),
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+// Delete an individual flashcard (owner only)
+export async function deleteFlashcard(setId, cardId) {
+  const data = await flashcardRequest(
+    `/flashcards/${encodeURIComponent(setId)}/cards/${encodeURIComponent(cardId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  return data.flashcardSet;
+}
+
+
+// LIB-04
+// Retrieve actual library members (owner only)
+export async function getMembers(libraryId) {
+  const data = await libraryRequest(
+    `/${encodeURIComponent(libraryId)}/members`
+  );
+
+  return data.members;
+}
+
+// Rename a stored material
+export async function renameMaterial(materialId, name) {
+  const data = await materialRequest(
+    `/materials/${encodeURIComponent(materialId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }
+  );
+
+  return data.material;
+}
+
+// Replace the actual stored material file
+export async function replaceMaterial(
+  materialId,
+  file,
+  onProgress = () => {}
+) {
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  const data = await materialUploadRequest(
+    `/materials/${encodeURIComponent(materialId)}/file`,
+    "PUT",
+    formData,
+    onProgress
+  );
+
+  return data.material;
+}
+
+// Delete a material and its stored file
+export async function deleteMaterial(materialId) {
+  await materialRequest(
+    `/materials/${encodeURIComponent(materialId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  return true;
+}
+
+// Download an authorized material
+export async function downloadMaterial(
+  materialId,
+  fileName
+) {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    throw createMaterialError(401);
+  }
+
+  const response = await fetch(
+    `${MATERIAL_API_BASE}/materials/${encodeURIComponent(materialId)}/download`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+
+    throw createMaterialError(
+      response.status,
+      data?.message
+    );
+  }
+
+  const blob = await response.blob();
+  const downloadUrl = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  link.href = downloadUrl;
+  link.download = fileName || "material";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => {
+    URL.revokeObjectURL(downloadUrl);
+  }, 1000);
+}
+
+// LIB-04
+// Update library information (owner only)
+export async function updateLibrary(id, userId, updates) {
+  try {
+    const data = await libraryRequest(
+      `/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(updates),
+      }
+    );
+
+    return data.library;
+
+  } catch (error) {
+    if (
+      error.status === 409 &&
+      error.message ===
+        "You already have a library with this name."
+    ) {
+      const duplicateError = new Error("DUPLICATE_NAME");
+      duplicateError.status = 409;
+      throw duplicateError;
+    }
+
+    throw error;
+  }
+}
+
+// Library deletion will be enabled after dependent
+// content models and deletion rules are finalized.
 export async function deleteLibrary(id) {
-  await delay();
-  removeWhere(mockLibraries, (l) => l.id === id);
-  removeWhere(mockMaterials, (m) => m.libraryId === id);
-  removeWhere(mockQuizzes, (q) => q.libraryId === id);
-  removeWhere(mockFlashcardSets, (f) => f.libraryId === id);
+  throw new Error(
+    "Library deletion is not available yet."
+  );
 }
 
-/** Replaces the joining code. The old code stops working. Returns the new code. */
+// LIB-04
+// Regenerate the library's joining code
 export async function regenerateJoinCode(id) {
-  await delay();
-  const lib = mockLibraries.find((l) => l.id === id);
-  if (!lib) throw new Error("NOT_FOUND");
-  lib.joinCode = makeJoinCode(lib.courseCode);
-  return lib.joinCode;
+  const data = await libraryRequest(
+    `/${encodeURIComponent(id)}/regenerate-code`,
+    {
+      method: "POST",
+    }
+  );
+
+  return data.library.joinCode;
 }
-/**  
- * LIB-05
- * Mock upload for LIB-05.
- * Simulates upload progress and handles failures.
- * TEST HOOK: a file whose name contains "fail" (e.g. fail.pdf) rejects, so the "upload failed" state can be tested. Remove this line when the real API replaces the mock.
- */
-export function uploadMaterial(libraryId, { name, file }, onProgress = () => {}) {
+
+// Upload a material to GridFS
+export async function uploadMaterial(
+  libraryId,
+  { name, file },
+  onProgress = () => {}
+) {
+  const formData = new FormData();
+
+  formData.append("name", name);
+  formData.append("file", file);
+
+  const data = await materialUploadRequest(
+    `/libraries/${encodeURIComponent(libraryId)}/materials`,
+    "POST",
+    formData,
+    onProgress
+  );
+
+  return data.material;
+}
+
+
+const API_URL = `${API_BASE_URL}/admin`;
+
+const getAccessToken = () => {
+  return localStorage.getItem("accessToken");
+};
+
+// Library API configuration
+const LIBRARY_API_URL =
+  `${(import.meta.env.VITE_API_URL || "http://localhost:5001/api").replace(/\/+$/, "")}/libraries`;
+
+// Send authenticated requests to the library backend
+const libraryRequest = async (url = "", options = {}) => {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    const error = new Error("Please log in again.");
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(`${LIBRARY_API_URL}${url}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      response.status === 401
+        ? "Your session has expired. Please log in again."
+        : data?.message || "Unable to complete this action.";
+
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  if (!data || data.success !== true) {
+    throw new Error("Invalid response from the server.");
+  }
+
+  return data;
+};
+
+// Material API configuration
+const MATERIAL_API_BASE =
+  (import.meta.env.VITE_API_URL ||
+    "http://localhost:5001/api").replace(/\/+$/, "");
+
+// Create consistent material API errors
+const createMaterialError = (status, message) => {
+  const error = new Error(
+    status === 401
+      ? "Your session has expired. Please log in again."
+      : message || "Unable to complete this action."
+  );
+
+  error.status = status;
+  return error;
+};
+
+// Send authenticated material requests
+const materialRequest = async (url, options = {}) => {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    throw createMaterialError(401);
+  }
+
+  const response = await fetch(
+    `${MATERIAL_API_BASE}${url}`,
+    {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw createMaterialError(
+      response.status,
+      data?.message
+    );
+  }
+
+  if (!data || data.success !== true) {
+    throw new Error("Invalid response from the server.");
+  }
+
+  return data;
+};
+
+// Upload files with real transmission progress
+const materialUploadRequest = (
+  url,
+  method,
+  formData,
+  onProgress = () => {}
+) => {
   return new Promise((resolve, reject) => {
-    let percent = 0;
-    const timer = setInterval(() => {
-      percent = Math.min(100, percent + 10);
-      onProgress(percent);
+    const accessToken = getAccessToken();
 
-      if (percent === 50 && file.name.toLowerCase().includes("fail")) {
-        clearInterval(timer);
-        reject(new Error("UPLOAD_FAILED"));
-        return;
-      }
+    if (!accessToken) {
+      reject(createMaterialError(401));
+      return;
+    }
 
-      if (percent === 100) {
-        clearInterval(timer);
-        const material = {
-          id: Math.max(0, ...mockMaterials.map((m) => m.id)) + 1,
-          libraryId: Number(libraryId),
-          name,
-          fileName: file.name,
-          uploadedAt: new Date().toISOString().slice(0, 10),
-        };
-        mockMaterials.push(material);
-        resolve(material);
+    const xhr = new XMLHttpRequest();
+
+    xhr.open(
+      method,
+      `${MATERIAL_API_BASE}${url}`
+    );
+
+    xhr.setRequestHeader(
+      "Authorization",
+      `Bearer ${accessToken}`
+    );
+
+    xhr.responseType = "json";
+
+    // Report actual upload progress
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        const percent = Math.round(
+          (event.loaded / event.total) * 100
+        );
+
+        onProgress(percent);
       }
-    }, 150);
+    };
+
+    xhr.onload = () => {
+      const data = xhr.response;
+
+      if (
+        xhr.status >= 200 &&
+        xhr.status < 300 &&
+        data?.success === true
+      ) {
+        onProgress(100);
+        resolve(data);
+      } else {
+        reject(
+          createMaterialError(
+            xhr.status,
+            data?.message
+          )
+        );
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new Error(
+          "Unable to connect to the server. Please try again."
+        )
+      );
+    };
+
+    xhr.onabort = () => {
+      reject(new Error("Upload cancelled."));
+    };
+
+    xhr.send(formData);
+  });
+};
+
+const adminRequest = async (url, options = {}) => {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    throw new Error("NOT_AUTHORIZED");
+  }
+
+  const response = await fetch(`${API_URL}${url}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+      ...options.headers,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(data.message || "NOT_AUTHORIZED");
+    }
+
+    if (response.status === 404) {
+      throw new Error("NOT_FOUND");
+    }
+
+    throw new Error(
+      data.message || "Unable to complete this action."
+    );
+  }
+
+  return data;
+};
+export async function createAdvertisement({ title, sponsor }) {
+  const data = await adminRequest("/advertisements", {
+    method: "POST",
+    body: JSON.stringify({ title, sponsor }),
+  });
+
+  return data.advertisement;
+}
+
+export function uploadAdvertisementImage(id, file) {
+  return adminRequest(`/advertisements/${id}/media`, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
   });
 }
 
+export function publishAdvertisement(id) {
+  return adminRequest(`/advertisements/${id}/publish`, {
+    method: "PUT",
+  });
+}
 
-const userDelay = (ms = 250) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+export async function getAdvertisementHistory() {
+  const data = await adminRequest("/advertisements/history");
+  return data.advertisements;
+}
 
-const cloneUser = (u) => {
-  const { password, ...safe } = u;
-  return { ...safe };
-};
+export async function getAdvertisementPreview(id) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
 
-const activeAdminCount = () =>
-  mockUsers.filter(
-    (u) => u.role === "admin" && !u.isSuspended
-  ).length;
+  const url = new URL(`/api/advertisements/${id}/media`, API_URL);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
-const ensureActor = (actorId) => {
-  const actor = mockUsers.find(
-    (u) => String(u.id) === String(actorId)
+  if (!response.ok) {
+    throw new Error(`Could not load the ad preview (${response.status}).`);
+  }
+
+  return response.blob();
+}
+
+export function unpublishAdvertisement() {
+  return adminRequest("/advertisements/active", { method: "DELETE" });
+}
+
+export function removeAdvertisement(id) {
+  return adminRequest(`/advertisements/${id}`, { method: "DELETE" });
+}
+
+export async function getSupportTickets(signal) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
+
+  const origin = import.meta.env.VITE_API_ORIGIN || "http://localhost:5001";
+  const response = await fetch(`${origin}/api/tickets`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to load support tickets.");
+  }
+
+  return data.tickets;
+}
+
+export async function runSupportTicketAction(id, action) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
+
+  const origin = import.meta.env.VITE_API_ORIGIN || "http://localhost:5001";
+  const path = `/api/tickets/${encodeURIComponent(id)}`;
+  const deleting = action === "delete";
+
+  const response = await fetch(
+    `${origin}${path}${deleting ? "" : "/send-to-developer"}`,
+    {
+      method: deleting ? "DELETE" : "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    }
   );
 
-  if (
-    !actor ||
-    actor.role !== "admin" ||
-    actor.isSuspended
-  ) {
-    throw new Error("NOT_AUTHORIZED");
-  }
-};
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || "Unable to update the ticket.");
+}
 
-const targetForUpdate = (actorId, targetId, version) => {
-  ensureActor(actorId);
+export async function submitSupportTicket({ category, subject, description }) {
+  const token = getAccessToken();
+  if (!token) throw new Error("Please sign in again.");
 
-  if (String(actorId) === String(targetId)) {
-    throw new Error("SELF_ACTION");
-  }
+  const origin = import.meta.env.VITE_API_ORIGIN || "http://localhost:5001";
+  const response = await fetch(`${origin}/api/tickets`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ category, subject, description }),
+  });
 
-  const target = mockUsers.find(
-    (u) => String(u.id) === String(targetId)
-  );
-
-  if (!target) throw new Error("NOT_FOUND");
-
-  if ((target.version ?? 1) !== version) {
-    throw new Error("STALE_RECORD");
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to submit the ticket.");
   }
 
-  return target;
-};
+  return data;
+}
 
-const protectLastAdmin = (target) => {
-  if (
-    target.role === "admin" &&
-    !target.isSuspended &&
-    activeAdminCount() <= 1
-  ) {
-    throw new Error("LAST_ADMIN");
-  }
-};
-
-const touch = (target) => {
-  target.version = (target.version ?? 1) + 1;
-  return cloneUser(target);
-};
+const mapUser = (user) => ({
+  id: user._id || user.id,
+  name: user.fullName,
+  email: user.email,
+  role: user.role,
+  isSuspended: user.accountStatus === "suspended",
+  isVerified: user.isEmailVerified,
+  educatorRequestStatus: user.educatorApprovalStatus,
+  isApproved: user.educatorApprovalStatus === "approved",
+  version: user.__v ?? 1,
+});
 
 export async function getUsers() {
-  await userDelay();
-  return mockUsers.map(cloneUser);
+  const data = await adminRequest("/users");
+  return data.users.map(mapUser);
 }
 
 export async function changeUserRole(
@@ -331,33 +748,15 @@ export async function changeUserRole(
   role,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  const data = await adminRequest(
+    `/users/${targetId}/role`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }
   );
 
-  if (!["student", "educator", "admin"].includes(role)) {
-    throw new Error("INVALID_ROLE");
-  }
-
-  if (target.role === "admin" && role !== "admin") {
-    protectLastAdmin(target);
-  }
-
-  target.role = role;
-
-  if (role === "educator") {
-    target.isApproved = true;
-    target.educatorRequestStatus = "approved";
-  } else {
-    target.isApproved = true;
-    target.educatorRequestStatus = undefined;
-  }
-
-  return touch(target);
+  return mapUser(data.user);
 }
 
 export async function suspendUser(
@@ -366,28 +765,15 @@ export async function suspendUser(
   reason,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  await adminRequest(
+    `/users/${targetId}/suspend`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ reason }),
+    }
   );
 
-  if (!reason?.trim()) {
-    throw new Error("REASON_REQUIRED");
-  }
-
-  if (target.isSuspended) {
-    throw new Error("ALREADY_SUSPENDED");
-  }
-
-  protectLastAdmin(target);
-
-  target.isSuspended = true;
-  target.suspensionReason = reason.trim();
-
-  return touch(target);
+  return true;
 }
 
 export async function reactivateUser(
@@ -395,22 +781,14 @@ export async function reactivateUser(
   targetId,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  await adminRequest(
+    `/users/${targetId}/reactivate`,
+    {
+      method: "PATCH",
+    }
   );
 
-  if (!target.isSuspended) {
-    throw new Error("NOT_SUSPENDED");
-  }
-
-  target.isSuspended = false;
-  target.suspensionReason = undefined;
-
-  return touch(target);
+  return true;
 }
 
 export async function deleteUser(
@@ -419,21 +797,13 @@ export async function deleteUser(
   reason,
   version
 ) {
-  await userDelay();
-
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  await adminRequest(
+    `/users/${targetId}`,
+    {
+      method: "DELETE",
+      body: JSON.stringify({ reason }),
+    }
   );
-
-  if (!reason?.trim()) {
-    throw new Error("REASON_REQUIRED");
-  }
-
-  protectLastAdmin(target);
-
-  mockUsers.splice(mockUsers.indexOf(target), 1);
 
   return true;
 }
@@ -444,74 +814,259 @@ export async function reviewEducatorRequest(
   decision,
   version
 ) {
-  await userDelay();
+  const endpoint =
+    decision === "approve"
+      ? "approve-educator"
+      : "reject-educator";
 
-  const target = targetForUpdate(
-    actorId,
-    targetId,
-    version
+  const data = await adminRequest(
+    `/users/${targetId}/${endpoint}`,
+    {
+      method: "PATCH",
+    }
   );
 
-  if (
-    decision !== "approve" &&
-    decision !== "reject"
-  ) {
-    throw new Error("INVALID_DECISION");
-  }
-
-  const pending =
-    target.educatorRequestStatus === "pending" ||
-    (target.role === "educator" &&
-      !target.isApproved &&
-      target.educatorRequestStatus !== "rejected");
-
-  if (!pending || target.isSuspended) {
-    throw new Error("REQUEST_NOT_PENDING");
-  }
-
-  target.educatorRequestStatus =
-    decision === "approve" ? "approved" : "rejected";
-
-  target.isApproved = decision === "approve";
-
-  return touch(target);
+  return mapUser(data.user);
 }
 
 
-/**
- * STU-02 My Quizzes
- * Returns published quizzes from libraries
- * the current user owns or has joined.
- */
-export async function getQuizzesForUser(userId) {
-  await delay(200);
+// ========================================
+// Quizzes, quiz attempts, analytics and the AI tutor chat
+// ========================================
 
-  // Find libraries accessible to this user.
-  const accessibleLibraries = mockLibraries.filter(
-    (lib) =>
-      lib.ownerId === Number(userId) ||
-      lib.memberIds.includes(Number(userId))
+const QUIZ_API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5001/api").replace(/\/+$/, "");
+
+// Sends an authenticated request. Pass `form` (FormData) for file uploads, or `json` for a JSON body.
+// Errors carry .status and, for AI errors, .code (for example AI_BUSY or SOURCE_TOO_LONG).
+const quizRequest = async (url, { method = "GET", json, form } = {}) => {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    const error = new Error("Please log in again.");
+    error.status = 401;
+    throw error;
+  }
+
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  if (json !== undefined) headers["Content-Type"] = "application/json";
+
+  const response = await fetch(`${QUIZ_API_BASE}${url}`, {
+    method,
+    headers,
+    body: form || (json !== undefined ? JSON.stringify(json) : undefined),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(
+      response.status === 401
+        ? "Your session has expired. Please log in again."
+        : data?.message || "Unable to complete this action."
+    );
+    error.status = response.status;
+    error.code = data?.code;
+    throw error;
+  }
+
+  if (!data || data.success !== true) {
+    throw new Error("Invalid response from the server.");
+  }
+
+  return data;
+};
+
+const toQuery = (params = {}) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") query.set(key, value);
+  });
+  const text = query.toString();
+  return text ? `?${text}` : "";
+};
+
+// ---------- Quizzes ----------
+
+// Quizzes in one library: the owner sees all of theirs, members see published ones
+export async function getQuizzes(libraryId) {
+  const data = await quizRequest(`/quizzes${toQuery({ libraryId })}`);
+  return data.quizzes;
+}
+
+// AI questions from uploaded PDF/DOCX files (nothing is saved yet)
+// options: { count, difficulty, focus, note }
+export async function generateQuizQuestions(files, options = {}) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  Object.entries(options).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") form.append(key, value);
+  });
+
+  const data = await quizRequest("/ai/quiz", { method: "POST", form });
+  return { questions: data.questions, coverageNote: data.coverageNote, files: data.files };
+}
+
+// Creates a draft quiz. questions is optional (empty for "write questions myself")
+export async function createQuiz({ libraryId, title, description, questions }) {
+  const data = await quizRequest("/quizzes", {
+    method: "POST",
+    json: { libraryId, title, description, questions },
+  });
+  return data.quiz;
+}
+
+// Full quiz with correct answers, for the owner's editor
+export async function getQuizForEdit(quizId) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/edit`);
+  return data.quiz;
+}
+
+// settings: { title, description, availableFrom, availableUntil }
+export async function updateQuizSettings(quizId, settings) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}`, {
+    method: "PATCH",
+    json: settings,
+  });
+  return data.quiz;
+}
+
+// Save draft: replaces the quiz's questions with the editor's current list
+export async function saveQuizQuestions(quizId, questions) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/questions`, {
+    method: "PUT",
+    json: { questions },
+  });
+  return data.quiz;
+}
+
+// Adds the AI-generated questions the user kept
+export async function addAiQuestions(quizId, questions) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/questions/ai`, {
+    method: "POST",
+    json: { questions },
+  });
+  return data.quiz;
+}
+
+export async function publishQuiz(quizId) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/publish`, { method: "POST" });
+  return data.quiz;
+}
+
+export async function unpublishQuiz(quizId) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/unpublish`, { method: "POST" });
+  return data.quiz;
+}
+
+// Deletes the quiz, or archives it if it already has results. Returns { deleted } or { archived }.
+export async function deleteQuiz(quizId) {
+  return quizRequest(`/quizzes/${encodeURIComponent(quizId)}`, { method: "DELETE" });
+}
+
+// ---------- Playing a quiz ----------
+
+// Starts a new attempt or resumes the unfinished one. Returns { resumed, attempt, quiz }.
+export async function startQuizAttempt(quizId) {
+  const data = await quizRequest("/attempts", { method: "POST", json: { quizId } });
+  return { resumed: data.resumed, attempt: data.attempt, quiz: data.quiz };
+}
+
+// Auto-save. answers: [{ questionId, selected }]; currentQuestionIndex moves forward (optional)
+export async function saveQuizAnswers(attemptId, answers, currentQuestionIndex) {
+  return quizRequest(`/attempts/${encodeURIComponent(attemptId)}/answers`, {
+    method: "PATCH",
+    json: { answers, currentQuestionIndex },
+  });
+}
+
+// Submits (with any last answers) and returns the results
+export async function submitQuizAttempt(attemptId, answers = []) {
+  const data = await quizRequest(`/attempts/${encodeURIComponent(attemptId)}/submit`, {
+    method: "POST",
+    json: { answers },
+  });
+  return data.result;
+}
+
+// A submitted attempt returns { result }; an unfinished one returns { attempt, quiz }
+export async function getQuizAttempt(attemptId) {
+  const data = await quizRequest(`/attempts/${encodeURIComponent(attemptId)}`);
+  return data.result ? { result: data.result } : { attempt: data.attempt, quiz: data.quiz };
+}
+
+// The user's submitted attempts on one quiz, newest first
+export async function getQuizAttempts(quizId) {
+  const data = await quizRequest(`/attempts${toQuery({ quizId })}`);
+  return data.attempts;
+}
+
+// Dashboard: { totalPoints, quizzesTaken, recentScores: [{ attemptId, quizTitle, score, maxScore, percentage, submittedAt }] }
+export async function getMyScoreSummary() {
+  return quizRequest("/attempts/summary");
+}
+
+// ---------- Analytics (quiz owner) ----------
+
+// filters: { from, to, search, sort, order }
+export async function getQuizAnalytics(quizId, filters = {}) {
+  return quizRequest(`/quizzes/${encodeURIComponent(quizId)}/analytics${toQuery(filters)}`);
+}
+
+// Downloads the results list as a CSV file (same filters as getQuizAnalytics)
+export async function downloadQuizResultsCsv(quizId, filters = {}) {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    const error = new Error("Please log in again.");
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(
+    `${QUIZ_API_BASE}/quizzes/${encodeURIComponent(quizId)}/analytics/export${toQuery(filters)}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
   );
 
-  // Map library IDs to their information.
-  const byId = new Map(
-    accessibleLibraries.map((lib) => [lib.id, lib])
-  );
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const error = new Error(data?.message || "Unable to export the results.");
+    error.status = response.status;
+    throw error;
+  }
 
-  // Return only published quizzes.
-  return mockQuizzes
-    .filter(
-      (quiz) =>
-        quiz.status === "published" &&
-        byId.has(quiz.libraryId)
-    )
-    .map((quiz) => {
-      const library = byId.get(quiz.libraryId);
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="([^"]+)"/);
+  const blob = await response.blob();
+  const downloadUrl = URL.createObjectURL(blob);
 
-      return {
-        ...quiz,
-        libraryName: library.name,
-        courseCode: library.courseCode,
-      };
-    });
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = match ? match[1] : "quiz-results.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+}
+
+// ---------- AI tutor chat ----------
+
+// Starts a chat about a wrongly answered question. Returns { chat, explanation }.
+export async function startTutorChat(attemptId, questionId) {
+  const data = await quizRequest("/ai/chat", { method: "POST", json: { attemptId, questionId } });
+  return { chat: data.chat, explanation: data.explanation };
+}
+
+export async function getTutorChat(chatId) {
+  const data = await quizRequest(`/ai/chat/${encodeURIComponent(chatId)}`);
+  return data.chat;
+}
+
+// input: { mode: "simpler" | "example" | "why-wrong" | "quiz-me" | "question", message? }
+// Returns { reply, practice, followUps, buttons, remaining }
+export async function sendTutorMessage(chatId, input) {
+  return quizRequest(`/ai/chat/${encodeURIComponent(chatId)}/messages`, {
+    method: "POST",
+    json: input,
+  });
 }

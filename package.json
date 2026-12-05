@@ -1,27 +1,42 @@
 {
   "name": "swe-363-project-study-assist-",
   "version": "1.0.0",
+  "type": "module",
   "description": "This is the group project github here is the link to the google drive with all the documentation files: https://drive.google.com/drive/folders/1HsNHO6w32Jh5cBLam6g9L-5Blbzscl5s?usp=sharing",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "server": "nodemon server/server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
+    "@google/genai": "^3.6.1",
+    "bcrypt": "^6.0.0",
     "bootstrap": "^5.3.9",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.72.0",
+    "mongodb": "^7.9.1",
+    "mongoose": "^9.13.1",
+    "nodemailer": "^10.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "mammoth": "^1.13.0",
+    "multer": "^2.5.0",
+    "pdf-parse": "^2.4.5"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
+    "nodemon": "^3.1.14",
     "vite": "^8.3.8"
   }
 }
