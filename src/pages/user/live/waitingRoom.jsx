@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { getCurrentUser, getMatch, leaveMatch, startMatch } from './liveMatches';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { getBackendMatch, leaveBackendMatch } from './liveMatchApi.js';
 
 /*
   LIVE-02  Waiting Room  (FR-09)
@@ -20,14 +20,6 @@ const ROUTES = {
   dashboard: '/dashboard',
 };
 
-// One page back; if there is no previous page in the app, go to the dashboard
-function useGoBack() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  return () => (location.key !== 'default' ? navigate(-1) : navigate(ROUTES.dashboard));
-}
-
-
 // How often to check whether the host has started (mock polling; a real backend would push updates)
 const POLL_MS = 2000;
 
@@ -35,65 +27,84 @@ const MESSAGES = {
   'not-found': { title: 'Match not found', text: 'Check the code and try joining again.' },
   ended: { title: 'This match has ended', text: 'Join another match with a new code.' },
   cancelled: { title: 'The host cancelled this match', text: 'Join another match with a new code.' },
+  auth: { title: 'Please sign in again', text: 'Your session may have expired.' },
+  server: { title: 'Could not load the match', text: 'Refresh the page to try again.' },
 };
 
 export default function WaitingRoom() {
   const { matchId } = useParams();
   const navigate = useNavigate();
-  const goBack = useGoBack();
   const [user, setUser] = useState(null);
   const [match, setMatch] = useState(null);
   const [view, setView] = useState('loading'); // loading | waiting | not-found | ended | cancelled
   const [confirmingLeave, setConfirmingLeave] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    let playerId = null; // set once we know the user is in this match
-    let goingToGame = false;
+    const controller = new AbortController();
+    let timer;
 
-    // Fetch the match and decide what to show
+    setView('loading');
+
     async function check() {
-      const currentUser = await getCurrentUser();
-      const latest = await getMatch(matchId);
-      if (cancelled) return;
-      setUser(currentUser);
+      try {
+        const result = await getBackendMatch(matchId, controller.signal);
+        if (controller.signal.aborted) return;
 
-      if (!latest) setView('not-found');
-      else if (latest.status === 'finished') setView('ended');
-      else if (latest.status === 'cancelled') setView('cancelled');
-      else if (!latest.players.some((p) => p.id === currentUser.id)) navigate(ROUTES.joinMatch, { replace: true });
-      else if (latest.status !== 'waiting') {
-        goingToGame = true;
-        navigate(ROUTES.game(latest.id), { replace: true });
-      } else {
-        playerId = currentUser.id;
+        if (!result.ok) {
+          setView(
+            result.error === 'auth' ? 'auth'
+              : ['invalid', 'not-found'].includes(result.error) ? 'not-found'
+              : 'server'
+          );
+          return;
+        }
+
+        const { match: latest, viewerId } = result;
+
+        if (latest.status === 'finished') {
+          setView('ended');
+          return;
+        }
+        if (latest.status === 'cancelled') {
+          setView('cancelled');
+          return;
+        }
+        if (!latest.players.some((player) => player.id === viewerId)) {
+          setView('not-found');
+          return;
+        }
+
+        setUser({ id: viewerId });
         setMatch(latest);
         setView('waiting');
+        timer = setTimeout(check, POLL_MS);
+      } catch {
+        if (!controller.signal.aborted) setView('server');
       }
     }
 
-    check(); // first check straight away
-    const intervalId = setInterval(check, POLL_MS); // then every 2 seconds
+    check();
 
     return () => {
-      cancelled = true;
-      clearInterval(intervalId); // stop checking when the page closes
-      if (playerId && !goingToGame) leaveMatch(matchId, playerId); // leaving the page = leaving the match
+      controller.abort();
+      clearTimeout(timer);
     };
-  }, [matchId, navigate]);
-
-  // TESTING ONLY: press H to pretend the host pressed Start. Remove before submitting.
-  useEffect(() => {
-    function handleKeyDown(event) {
-      if (event.key === 'h' || event.key === 'H') startMatch(matchId);
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [matchId]);
 
   // Closing the page removes the player (see the cleanup above), so leaving is just going to Join Match
-  function handleLeave() {
-    navigate(ROUTES.joinMatch, { replace: true });
+  async function handleLeave() {
+    try {
+      const result = await leaveBackendMatch(matchId);
+
+      if (!result.ok) {
+        window.alert('Could not leave the match. Try again.');
+        return;
+      }
+
+      navigate(ROUTES.joinMatch, { replace: true });
+    } catch {
+      window.alert('Could not reach the match server. Try again.');
+    }
   }
 
   if (view === 'loading') {
@@ -127,15 +138,21 @@ export default function WaitingRoom() {
     <div className="live-join-page">
       <div className="live-join-card">
         <nav className="live-topnav" aria-label="Page">
-          <button type="button" onClick={goBack}>← Back</button>
+          <button type="button" onClick={() => setConfirmingLeave(true)}>← Back</button>
         </nav>
 
         <h1>{match.title}</h1>
-        <p className="live-host">Hosted by <strong>{match.hostName}</strong></p>
+        <p className="live-host">Hosted by <strong>{match.hostName || 'the host'}</strong></p>
 
         <div className="live-waiting-status" role="status">
-          <span className="live-spinner" aria-hidden="true" />
-          <span>Waiting for {match.hostName} to start the match…</span>
+          {match.status === 'in-progress' ? (
+            <span>The match has started. Live play isn’t connected yet.</span>
+          ) : (
+            <>
+              <span className="live-spinner" aria-hidden="true" />
+              <span>Waiting for {match.hostName || 'the host'} to start the match…</span>
+            </>
+          )}
         </div>
 
         <h2 className="live-section-title">
