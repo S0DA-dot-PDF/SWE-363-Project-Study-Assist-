@@ -294,7 +294,15 @@ Test accounts can be created through the Sign Up page and verified through the e
 
 Administrator roles are managed through the database and the application's administrator user-management functionality.
 
-Real passwords, database credentials, JWT secrets, email credentials, access tokens, refresh tokens, and other sensitive information must not be committed to the repository.
+The following demo accounts can also be used to test the application:
+
+| Role | Email | Password |
+|------|-------|----------|
+| Student | `student.demo@example.com` | `Study123` |
+| Educator | `educator.demo@example.com` | `Study123` |
+| Administrator | `admin.demo@example.com` | `Study123` |
+
+These accounts are intended for demonstration and testing purposes only.
 
 ## 8. Development Status
 
