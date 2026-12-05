@@ -266,6 +266,8 @@ export const exportQuizResultsCsv = async (req, res) => {
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    // Lets the browser read the file name (the site and the API are on different addresses)
+    res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
 
     // The BOM makes Excel read Arabic names correctly
     return res.status(200).send("﻿" + lines.join("\r\n"));
