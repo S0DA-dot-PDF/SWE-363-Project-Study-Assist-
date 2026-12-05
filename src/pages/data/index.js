@@ -906,6 +906,20 @@ export async function generateQuizQuestions(files, options = {}) {
   return { questions: data.questions, coverageNote: data.coverageNote, files: data.files };
 }
 
+// AI flashcards from uploaded PDF/DOCX files (nothing is saved yet)
+// options: { count, difficulty }
+// Returns { cards: [{ type, front, back, sourceQuote }], coverageNote, files }
+export async function generateFlashcards(files, options = {}) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  Object.entries(options).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") form.append(key, value);
+  });
+
+  const data = await quizRequest("/ai/flashcards", { method: "POST", form });
+  return { cards: data.cards, coverageNote: data.coverageNote, files: data.files };
+}
+
 // Creates a draft quiz. questions is optional (empty for "write questions myself")
 export async function createQuiz({ libraryId, title, description, questions }) {
   const data = await quizRequest("/quizzes", {
@@ -998,11 +1012,6 @@ export async function getQuizAttempt(attemptId) {
 export async function getQuizAttempts(quizId) {
   const data = await quizRequest(`/attempts${toQuery({ quizId })}`);
   return data.attempts;
-}
-
-// Dashboard: { totalPoints, quizzesTaken, recentScores: [{ attemptId, quizTitle, score, maxScore, percentage, submittedAt }] }
-export async function getMyScoreSummary() {
-  return quizRequest("/attempts/summary");
 }
 
 // ---------- Analytics (quiz owner) ----------
