@@ -1014,6 +1014,11 @@ export async function getQuizAttempts(quizId) {
   return data.attempts;
 }
 
+// Dashboard: { totalPoints, quizzesTaken, recentScores: [{ attemptId, quizTitle, score, maxScore, percentage, submittedAt }] }
+export async function getMyScoreSummary() {
+  return quizRequest("/attempts/summary");
+}
+
 // ---------- Analytics (quiz owner) ----------
 
 // filters: { from, to, search, sort, order }
