@@ -21,7 +21,7 @@ This project is developed as part of SWE 363 – Web Engineering at King Fahd Un
 
 ## 2. Main Features
 
-The following features describe the overall project scope. Some features are connected to the back-end, while other project components may still use mock data or simulated functionality during development.
+The following features describe the Phase 5 application, organized by user role. Some features are connected to the back-end.
 
 ### Student Features
 
@@ -69,6 +69,8 @@ The following features describe the overall project scope. Some features are con
 - Secure logout.
 - Form validation and feedback messages.
 - Navigation between application features.
+- In-app notifications for published quizzes, comments and replies, support-ticket updates, and role changes.
+- Email notifications when an account is suspended or reactivated.
 
 ## 3. Technologies Used
 
@@ -124,7 +126,7 @@ npm install
 
 ### Environment Variables
 
-Create a `.env` file in the project root using `.env.example` as a reference.
+Create a `.env` file in the project root using [`.env.example`](.env.example) as the reference. Use the documented development values for MongoDB, authentication, and email. Configure the AI provider settings listed in `.env.example` if you want to test AI-assisted features.
 
 The back-end uses environment variables including:
 
@@ -184,6 +186,15 @@ Open the local URL displayed by Vite, typically:
 ```text
 http://localhost:5173
 ```
+### Check the Back End
+
+With the Express server running, open `http://localhost:5001/api/health`, or run:
+
+```bash
+curl http://localhost:5001/api/health
+```
+
+The API should return a successful health response. Also check the server terminal for the MongoDB connection confirmation.
 
 ### Build for Production
 
@@ -294,6 +305,14 @@ server/
 7. Suspend or reactivate user accounts.
 8. Delete test or unwanted user accounts where appropriate.
 
+### Verify Phase 5 Locally
+
+1. **Library and quiz:** As an educator, create a library and publish a quiz. As a student, join the library, take the quiz, and verify that the result is saved.
+2. **Comments and notifications:** Post a comment as the student. Check the educator’s notification bell, reply as the educator, then check the student’s bell.
+3. **Live Match:** Host a match from a published quiz as the educator. In a separate browser session, join as the student using the six-digit code. Finish the match and verify the student’s score and rank and the educator’s results and vote counts.
+4. **Support tickets:** Submit a ticket as the student. As an administrator, confirm it appears in Support Tickets and test forwarding or deleting it.
+5. **Advertisements:** Publish a test image as an administrator. Confirm it appears on the student and educator dashboards after refresh.
+
 ## 7. Test Accounts
 
 Authentication is connected to MongoDB Atlas rather than relying on the previous mock user accounts.
@@ -312,35 +331,18 @@ The following demo accounts can also be used to test the application:
 
 These accounts are intended for demonstration and testing purposes only.
 
-## 8. Development Status
+## 8. Phase 5 Integration Status
 
-Study Assist is currently being developed as part of **Milestone 5 – Back-End Integration**.
+Phase 5 connects the submitted React workflows to the Express API and MongoDB Atlas.
 
-Authentication and user management are integrated with an Express back-end and MongoDB Atlas.
-
-Implemented authentication and user-management functionality includes:
-
-- User registration.
-- Secure password hashing.
-- Email verification.
-- Verification email resending.
-- Login with JWT authentication.
-- Access and refresh tokens.
-- Failed-login attempt tracking.
-- Temporary account locking after repeated failed login attempts.
-- Role-based authorization.
-- Student, educator, and administrator roles.
-- User profile retrieval and updates.
-- Secure logout and refresh-token revocation.
-- Forgot-password email flow.
-- Secure password reset.
-- Single-use password-reset tokens.
-- Administrator user management.
-- Educator request approval and rejection.
-- User role changes.
-- Account suspension and reactivation.
-- User deletion.
-- Protected administrator routes.
+| Area | Phase 5 integration |
+|------|---------------------|
+| Accounts and administration | Registration, email verification, sign-in and session management, password reset, profiles, and administrator user management. |
+| Libraries, materials, and study tools | Library ownership and membership, joining codes, material management, flashcard sets, and AI-assisted study tools. |
+| Quizzes, comments, and analytics | Quiz creation and publishing, student attempts and saved results, comments and educator replies, and educator analytics. |
+| Live Match | Match creation from published quizzes, authenticated joining, timed answers, scoring, and separate student and educator results. |
+| Support tickets and advertisements | Persistent ticket submission and admin actions, plus image upload, publication, and saved advertisement history. |
+| Notifications | In-app alerts for quiz publication, comments and replies, tickets, and role changes, plus account-status emails. |
 
 ### Mock Data and Simulated Functionality
 
@@ -352,7 +354,7 @@ The presence of mock datasets in the repository does not mean that authenticatio
 
 ## 9. Back-End API
 
-The Study Assist back-end provides REST APIs for authentication, user profiles, and administrator user management.
+The Study Assist back end provides REST APIs for account management, learning content, quizzes, Live Match, support tickets, advertisements, and notifications.
 
 The default API base URL is:
 
