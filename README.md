@@ -331,35 +331,18 @@ The following demo accounts can also be used to test the application:
 
 These accounts are intended for demonstration and testing purposes only.
 
-## 8. Development Status
+## 8. Phase 5 Integration Status
 
-Study Assist is currently being developed as part of **Milestone 5 – Back-End Integration**.
+Phase 5 connects the submitted React workflows to the Express API and MongoDB Atlas.
 
-Authentication and user management are integrated with an Express back-end and MongoDB Atlas.
-
-Implemented authentication and user-management functionality includes:
-
-- User registration.
-- Secure password hashing.
-- Email verification.
-- Verification email resending.
-- Login with JWT authentication.
-- Access and refresh tokens.
-- Failed-login attempt tracking.
-- Temporary account locking after repeated failed login attempts.
-- Role-based authorization.
-- Student, educator, and administrator roles.
-- User profile retrieval and updates.
-- Secure logout and refresh-token revocation.
-- Forgot-password email flow.
-- Secure password reset.
-- Single-use password-reset tokens.
-- Administrator user management.
-- Educator request approval and rejection.
-- User role changes.
-- Account suspension and reactivation.
-- User deletion.
-- Protected administrator routes.
+| Area | Phase 5 integration |
+|------|---------------------|
+| Accounts and administration | Registration, email verification, sign-in and session management, password reset, profiles, and administrator user management. |
+| Libraries, materials, and study tools | Library ownership and membership, joining codes, material management, flashcard sets, and AI-assisted study tools. |
+| Quizzes, comments, and analytics | Quiz creation and publishing, student attempts and saved results, comments and educator replies, and educator analytics. |
+| Live Match | Match creation from published quizzes, authenticated joining, timed answers, scoring, and separate student and educator results. |
+| Support tickets and advertisements | Persistent ticket submission and admin actions, plus image upload, publication, and saved advertisement history. |
+| Notifications | In-app alerts for quiz publication, comments and replies, tickets, and role changes, plus account-status emails. |
 
 ### Mock Data and Simulated Functionality
 
@@ -371,7 +354,7 @@ The presence of mock datasets in the repository does not mean that authenticatio
 
 ## 9. Back-End API
 
-The Study Assist back-end provides REST APIs for authentication, user profiles, and administrator user management.
+The Study Assist back end provides REST APIs for account management, learning content, quizzes, Live Match, support tickets, advertisements, and notifications.
 
 The default API base URL is:
 
