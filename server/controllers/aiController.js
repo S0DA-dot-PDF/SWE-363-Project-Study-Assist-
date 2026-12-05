@@ -1,8 +1,8 @@
 // AI generation for quizzes and flashcards.
 // Files arrive through the uploadMaterials middleware (req.files); options arrive as form fields.
-// The AI logic itself lives in ../aiLogic (a separate module that uses require/CommonJS).
+// The AI logic itself lives in ../services/ai (index.js is its only entry point).
 import mongoose from "mongoose";
-import ai from "../aiLogic/services/ai/index.js";
+import * as ai from "../services/ai/index.js";
 import aiConfig from "../config/ai.js";
 import ChatSession from "../models/ChatSession.js";
 import Quiz from "../models/Quiz.js";

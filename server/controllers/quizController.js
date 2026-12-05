@@ -66,7 +66,7 @@ const formatQuiz = (quiz, { includeQuestions = false, includeAnswers = false } =
 
 // Finds the quiz and checks the logged-in user owns it.
 // Sends the error response and returns null if not.
-const findOwnedQuiz = async (req, res) => {
+export const findOwnedQuiz = async (req, res) => {
   const { id } = req.params;
 
   if (!isValidId(id)) {

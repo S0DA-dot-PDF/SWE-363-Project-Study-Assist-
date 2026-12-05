@@ -1,8 +1,8 @@
-// server/aiLogic/config/ai.js
+// server/config/ai.js
 // All AI settings in one place. Values come from .env where it makes sense,
-// so .env must be loaded (require('dotenv').config()) before this file is required.
+// so .env must be loaded before this file is imported (server.js does this first with "dotenv/config").
 
-module.exports = {
+export default {
   // Which Gemini model each task uses. Change in .env without touching code.
   models: {
     generation: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',

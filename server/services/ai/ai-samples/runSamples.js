@@ -1,19 +1,21 @@
-// server/aiLogic/tests/ai-samples/runSamples.js
+// server/services/ai/ai-samples/runSamples.js
 // Runs the AI features with your real Gemini key, so you can check quality before any
 // routes exist. Each run uses Gemini requests from your daily quota.
 //
-// From the server/aiLogic folder:
-//   node tests/ai-samples/runSamples.js                    -> MCQ on the English sample (2 requests)
-//   node tests/ai-samples/runSamples.js flashcards ar      -> flashcards on the Arabic sample (2 requests)
-//   node tests/ai-samples/runSamples.js mcq en procedural  -> MCQ focused on procedural knowledge
-//   node tests/ai-samples/runSamples.js tutor              -> tutor chat: explanation + 3 follow-ups (4 requests)
+// From the project root (uses the root .env):
+//   node server/services/ai/ai-samples/runSamples.js                    -> MCQ on the English sample (2 requests)
+//   node server/services/ai/ai-samples/runSamples.js flashcards ar      -> flashcards on the Arabic sample (2 requests)
+//   node server/services/ai/ai-samples/runSamples.js mcq en procedural  -> MCQ focused on procedural knowledge
+//   node server/services/ai/ai-samples/runSamples.js tutor              -> tutor chat: explanation + 3 follow-ups (4 requests)
 
-const path = require('path');
-const fs = require('fs');
+// dotenv/config must be the first import, so the AI settings see the .env values
+import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import * as ai from '../index.js';
 
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
-
-const ai = require('../../services/ai');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const [type = 'mcq', lang = 'en', focusArg] = process.argv.slice(2);
 const samples = { en: 'photosynthesis-en.txt', ar: 'photosynthesis-ar.txt' };
