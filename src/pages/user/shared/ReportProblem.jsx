@@ -80,18 +80,6 @@ function ReportProblem() {
     } finally {
       setIsSubmitting(false);
     }
-
-    setTicketId(generatedTicketId);
-    setSuccess(
-      "Your report has been submitted successfully."
-    );
-
-    //Clear the form after successful submission
-    setCategory("");
-    setSubject("");
-    setDescription("");
-    setAttachment(null);
-    event.target.reset();
   };
 
   return (

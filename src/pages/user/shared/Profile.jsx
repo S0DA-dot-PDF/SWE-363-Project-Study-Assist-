@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../../../config/api.js";
+import { getMyScoreSummary } from "../../data";
 
 function Profile() {
   const navigate = useNavigate();
@@ -12,8 +13,8 @@ function Profile() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Stores the user's score history (currently empty).
-  const results = [];
+  // Student points and recent quiz scores (same source as the dashboard)
+  const [scoreSummary, setScoreSummary] = useState({ totalPoints: 0, recentScores: [] });
 
   // Retrieve the current user's profile from the back-end
   useEffect(() => {
@@ -72,6 +73,15 @@ function Profile() {
 
     getProfile();
   }, [navigate]);
+
+  // Students: load total points and recent scores (keeps 0 if it fails)
+  useEffect(() => {
+    if (currentUser?.role !== "student") return;
+
+    getMyScoreSummary()
+      .then((summary) => setScoreSummary(summary))
+      .catch((summaryError) => console.error("Score summary error:", summaryError));
+  }, [currentUser?.role]);
 
   // Log out the user and revoke the refresh token
   const handleLogout = async () => {
@@ -132,12 +142,8 @@ function Profile() {
       ? "/admin-dashboard"
       : "/dashboard";
 
-  /*
-    Points are not stored in the User model yet.
-    Keep the existing display at 0 until the quiz/live results
-    system provides the real total.
-  */
-  const totalPoints = 0;
+  const totalPoints = scoreSummary.totalPoints;
+  const results = scoreSummary.recentScores;
 
   return (
     <main className="profile-page">
@@ -199,7 +205,9 @@ function Profile() {
             ) : (
               <ul>
                 {results.map((result) => (
-                  <li key={result.id}>{result.score}</li>
+                  <li key={result.attemptId}>
+                    {result.quizTitle}: {result.score} / {result.maxScore} ({result.percentage}%)
+                  </li>
                 ))}
               </ul>
             )}
