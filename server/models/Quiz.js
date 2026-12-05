@@ -116,13 +116,6 @@ const quizSchema = new mongoose.Schema(
         message: "The end date must be after the start date.",
       },
     },
-
-    // How many times each student can play this quiz. null = unlimited.
-    // Student-owned quizzes are always unlimited (enforced in the routes);
-    // educators can set a limit on their quizzes.
-    maxAttempts: { type: Number, min: 1, default: null },
-
-    showAnswersAfterSubmit: { type: Boolean, default: true },
   },
   {
     timestamps: true,

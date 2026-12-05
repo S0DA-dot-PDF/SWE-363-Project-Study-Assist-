@@ -50,8 +50,6 @@ const formatQuiz = (quiz, { includeQuestions = false, includeAnswers = false } =
     archivedAt: quiz.archivedAt,
     availableFrom: quiz.availableFrom,
     availableUntil: quiz.availableUntil,
-    maxAttempts: quiz.maxAttempts,
-    showAnswersAfterSubmit: quiz.showAnswersAfterSubmit,
     questionCount: quiz.questions.length,
     totalTimeSeconds: quiz.totalTimeSeconds,
     totalPoints: quiz.totalPoints,
@@ -125,7 +123,7 @@ const validateQuestionList = (list, source) => {
 
 // Checks the quiz settings that can be sent when creating or updating a quiz.
 // Returns { error } or { settings } with only the fields that were sent.
-const validateSettings = (body, userRole) => {
+const validateSettings = (body) => {
   const settings = {};
 
   if (body.title !== undefined) {
@@ -156,25 +154,6 @@ const validateSettings = (body, userRole) => {
         settings[field] = date;
       }
     }
-  }
-
-  if (body.maxAttempts !== undefined) {
-    if (body.maxAttempts !== null && (!Number.isInteger(body.maxAttempts) || body.maxAttempts < 1)) {
-      return { error: "Attempts must be a whole number of at least 1, or unlimited." };
-    }
-    settings.maxAttempts = body.maxAttempts;
-  }
-
-  // Student-owned quizzes always allow unlimited attempts
-  if (userRole === "student" && "maxAttempts" in settings) {
-    settings.maxAttempts = null;
-  }
-
-  if (body.showAnswersAfterSubmit !== undefined) {
-    if (typeof body.showAnswersAfterSubmit !== "boolean") {
-      return { error: "Show answers setting must be true or false." };
-    }
-    settings.showAnswersAfterSubmit = body.showAnswersAfterSubmit;
   }
 
   return { settings };
@@ -234,7 +213,7 @@ export const createQuiz = async (req, res) => {
       });
     }
 
-    const { error, settings } = validateSettings(body, req.user.role);
+    const { error, settings } = validateSettings(body);
     if (error) {
       return res.status(400).json({ success: false, message: error });
     }
@@ -255,8 +234,6 @@ export const createQuiz = async (req, res) => {
       ownerId: req.user._id,
       status: "draft",
       questions,
-      // Student-owned quizzes are always unlimited
-      maxAttempts: req.user.role === "student" ? null : settings.maxAttempts ?? null,
     });
 
     return res.status(201).json({
@@ -300,7 +277,7 @@ export const updateQuizSettings = async (req, res) => {
       return res.status(409).json({ success: false, message: "Archived quizzes cannot be edited." });
     }
 
-    const { error, settings } = validateSettings(req.body || {}, req.user.role);
+    const { error, settings } = validateSettings(req.body || {});
     if (error) {
       return res.status(400).json({ success: false, message: error });
     }
@@ -667,7 +644,7 @@ export const unpublishQuiz = async (req, res) => {
 // ========================================
 
 // "open", "upcoming" or "closed", based on the availability dates
-const getAvailability = (quiz, now) => {
+export const getAvailability = (quiz, now) => {
   if (quiz.availableFrom && now < quiz.availableFrom) return "upcoming";
   if (quiz.availableUntil && now > quiz.availableUntil) return "closed";
   return "open";
@@ -676,8 +653,6 @@ const getAvailability = (quiz, now) => {
 // One quiz in a list: no questions or answers, plus library and attempt details
 const formatQuizListItem = (quiz, library, userId, attemptsUsed, now) => {
   const isOwner = String(quiz.ownerId) === String(userId);
-  const attemptsLeft =
-    quiz.maxAttempts === null ? null : Math.max(quiz.maxAttempts - attemptsUsed, 0);
 
   return {
     id: quiz._id,
@@ -694,9 +669,7 @@ const formatQuizListItem = (quiz, library, userId, attemptsUsed, now) => {
     availableFrom: quiz.availableFrom,
     availableUntil: quiz.availableUntil,
     availability: getAvailability(quiz, now),
-    maxAttempts: quiz.maxAttempts,
     attemptsUsed,
-    attemptsLeft,
     publishedAt: quiz.publishedAt,
     updatedAt: quiz.updatedAt,
   };
