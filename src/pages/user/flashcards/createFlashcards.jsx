@@ -5,8 +5,8 @@ import { getLibrary } from "../../data";
 /*
   FC-01  Create Flashcards — library owners only
   The owner names the set, uploads course materials (PDF or DOCX), and picks how many cards
-  and how hard they should be. Front end only: submitting takes these choices to
-  FC-02 Generating Flashcards (passed in the link's state).
+  and how hard they should be. Submitting takes these choices and the files to
+  FC-02 Generating Flashcards (passed in the link's state), which runs the AI and saves the set.
   - Library not found → message + back to My Libraries
   - Not the owner     → message + back to the library
   - Couldn't load the library → error message with Try again
@@ -24,6 +24,7 @@ const ROUTES = {
 const ALLOWED_EXTENSIONS = ["pdf", "docx"];
 const MAX_SIZE_MB = 5;
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
+const MAX_FILES = 5; // the AI upload accepts at most 5 files
 
 const CARD_COUNTS = [5, 10, 15, 20];
 const DIFFICULTIES = [
@@ -40,6 +41,7 @@ const formatSize = (bytes) =>
 // Returns an error message, or "" when the files are fine.
 function validateFiles(files) {
   if (files.length === 0) return "Upload at least one course material.";
+  if (files.length > MAX_FILES) return `You can upload at most ${MAX_FILES} files.`;
   if (files.some((file) => !ALLOWED_EXTENSIONS.includes(getExtension(file.name)))) {
     return "Only PDF and DOCX files are allowed.";
   }
@@ -149,12 +151,14 @@ export default function CreateFlashcards() {
     setErrors({ title: titleError, files: filesError });
     if (titleError || filesError) return;
 
-    // FC-02 shows the generating screen; it receives the choices from this form
+    // FC-02 runs the AI and saves the set; it receives the choices and the files from this form
     navigate(ROUTES.generating(library.id), {
       state: {
+        requestId: Date.now(), // lets FC-02 start the AI only once for this submit
         title: title.trim(),
         cardCount,
         difficulty,
+        files,
         fileNames: files.map((file) => file.name),
         libraryId: library.id,
         libraryName: library.name,

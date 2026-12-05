@@ -358,12 +358,16 @@ export async function updateLibrary(id, userId, updates) {
   }
 }
 
-// Library deletion will be enabled after dependent
-// content models and deletion rules are finalized.
+// Delete a library and its associated content (owner only)
 export async function deleteLibrary(id) {
-  throw new Error(
-    "Library deletion is not available yet."
+  const data = await libraryRequest(
+    `/${encodeURIComponent(id)}`,
+    {
+      method: "DELETE",
+    }
   );
+
+  return data;
 }
 
 // LIB-04
@@ -906,6 +910,20 @@ export async function generateQuizQuestions(files, options = {}) {
   return { questions: data.questions, coverageNote: data.coverageNote, files: data.files };
 }
 
+// AI flashcards from uploaded PDF/DOCX files (nothing is saved yet)
+// options: { count, difficulty }
+// Returns { cards: [{ type, front, back, sourceQuote }], coverageNote, files }
+export async function generateFlashcards(files, options = {}) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  Object.entries(options).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") form.append(key, value);
+  });
+
+  const data = await quizRequest("/ai/flashcards", { method: "POST", form });
+  return { cards: data.cards, coverageNote: data.coverageNote, files: data.files };
+}
+
 // Creates a draft quiz. questions is optional (empty for "write questions myself")
 export async function createQuiz({ libraryId, title, description, questions }) {
   const data = await quizRequest("/quizzes", {
@@ -1000,6 +1018,11 @@ export async function getQuizAttempts(quizId) {
   return data.attempts;
 }
 
+// Dashboard: { totalPoints, quizzesTaken, recentScores: [{ attemptId, quizTitle, score, maxScore, percentage, submittedAt }] }
+export async function getMyScoreSummary() {
+  return quizRequest("/attempts/summary");
+}
+
 // ---------- Analytics (quiz owner) ----------
 
 // filters: { from, to, search, sort, order }
@@ -1064,4 +1087,65 @@ export async function sendTutorMessage(chatId, input) {
     method: "POST",
     json: input,
   });
+}
+
+// ========================================
+// Comments and Replies API
+// ========================================
+
+// Retrieve completed educator-owned quizzes
+export async function getEligibleQuizzes() {
+  const data = await quizRequest("/comments/eligible-quizzes");
+  return data.quizzes;
+}
+
+// Retrieve the current user's authorized comments
+export async function getComments() {
+  const data = await quizRequest("/comments");
+  return data.comments;
+}
+
+// Post a student comment
+export async function createComment({
+  quizId,
+  attemptId,
+  questionId,
+  text,
+}) {
+  const data = await quizRequest("/comments", {
+    method: "POST",
+    json: {
+      quizId,
+      attemptId,
+      questionId,
+      text,
+    },
+  });
+
+  return data.comment;
+}
+
+// Submit an educator reply
+export async function replyToComment(commentId, text) {
+  const data = await quizRequest(
+    `/comments/${encodeURIComponent(commentId)}/reply`,
+    {
+      method: "POST",
+      json: { text },
+    }
+  );
+
+  return data.comment;
+}
+
+// Mark a comment as resolved
+export async function resolveComment(commentId) {
+  const data = await quizRequest(
+    `/comments/${encodeURIComponent(commentId)}/resolve`,
+    {
+      method: "PATCH",
+    }
+  );
+
+  return data.comment;
 }

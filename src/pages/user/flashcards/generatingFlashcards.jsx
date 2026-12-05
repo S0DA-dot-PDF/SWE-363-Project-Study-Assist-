@@ -1,56 +1,121 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { generateFlashcards, createFlashcardSet } from "../../data";
 
 /*
   FC-02  Generating Flashcards — the loading screen after FC-01
-  Front end only: shows the choices from FC-01 while pretending to generate, then moves on to
-  FC-03 Flashcard Set Details. The choices arrive in the link's state:
-  { title, cardCount, difficulty, fileNames, libraryId, libraryName, courseCode }
-  - Opened without those choices (e.g. typed in or refreshed) → message + back to the form
-  - Cancel → back to the form
+  Sends the files from FC-01 to the AI, saves the cards as a flashcard set in the library,
+  then opens FC-03 Flashcard Set Details for the saved set.
+  The choices arrive in the link's state:
+  { requestId, title, cardCount, difficulty, files, fileNames, libraryId, libraryName, courseCode }
+  - Opened without those choices (e.g. typed in) → message + back to the form
+  - AI or saving fails → the error + back to the form (nothing is saved)
+  - Cancel → back to the form; the set is not saved or opened
 */
 
-// TODO(routes): fill in once the FC routes exist in App.jsx
 const ROUTES = {
   create: (id) => `/libraries/${id}/flashcards/create`, // FC-01
-  setDetails: (setId) => `/flashcards/${setId}`, // FC-03 — "new" until real sets are saved
+  setDetails: (setId) => `/flashcards/${setId}`, // FC-03
 };
 
-const GENERATING_MS = 4000; // how long the pretend generating takes
-const STEPS = ["Reading your materials…", "Finding the key ideas…", "Writing your flashcards…"];
-const STEP_MS = GENERATING_MS / STEPS.length;
+const STEPS = ["Reading your materials…", "Finding the key ideas…", "Writing your flashcards…", "Saving your set…"];
+const STEP_MS = 3000; // how long each step message shows while the AI works
+
+// Kept outside the component so they survive React re-mounting the page:
+// - startedRequests: each submit from FC-01 runs the AI only once
+// - activeRequestId: the request whose page is still open (cleared when the user leaves)
+const startedRequests = new Set();
+let activeRequestId = null;
 
 export default function GeneratingFlashcards() {
   const { id } = useParams();
   const { state } = useLocation();
   const navigate = useNavigate();
   const [stepIndex, setStepIndex] = useState(0);
+  const [error, setError] = useState("");
 
-  // Move through the steps, then go to the new set (replace: Back doesn't return to this screen)
+  const hasChoices = Boolean(state?.files?.length);
+
+  // Move through the step messages while the AI works (stops on the last one)
   useEffect(() => {
-    if (!state) return;
+    if (!hasChoices || error) return;
 
     const stepTimer = setInterval(() => {
-      setStepIndex((index) => Math.min(index + 1, STEPS.length - 1));
+      setStepIndex((index) => Math.min(index + 1, STEPS.length - 2));
     }, STEP_MS);
-    const doneTimer = setTimeout(() => {
-      navigate(ROUTES.setDetails("new"), { replace: true, state });
-    }, GENERATING_MS);
+
+    return () => clearInterval(stepTimer);
+  }, [hasChoices, error]);
+
+  // Generate the cards, save the set, then open it
+  useEffect(() => {
+    if (!hasChoices) return;
+
+    activeRequestId = state.requestId;
+
+    if (!startedRequests.has(state.requestId)) {
+      startedRequests.add(state.requestId);
+      createSet(state);
+    }
 
     return () => {
-      clearInterval(stepTimer);
-      clearTimeout(doneTimer); // stop if the user leaves first
+      if (activeRequestId === state.requestId) activeRequestId = null;
     };
-  }, [state, navigate]);
+  }, [hasChoices, state]);
+
+  async function createSet(choices) {
+    try {
+      const generated = await generateFlashcards(choices.files, {
+        count: choices.cardCount,
+        difficulty: choices.difficulty,
+      });
+
+      // The user pressed Cancel while the AI was working: save nothing
+      if (activeRequestId !== choices.requestId) return;
+
+      setStepIndex(STEPS.length - 1);
+
+      const set = await createFlashcardSet(choices.libraryId, {
+        title: choices.title,
+        difficulty: choices.difficulty,
+        sourceFiles: choices.fileNames,
+        cards: generated.cards.map((card) => ({ front: card.front, back: card.back })),
+      });
+
+      // Open the new set only if the user is still on this page (replace: Back skips this screen)
+      if (activeRequestId === choices.requestId) {
+        navigate(ROUTES.setDetails(set.id), { replace: true });
+      }
+    } catch (createError) {
+      if (activeRequestId === choices.requestId) {
+        setError(createError.message || "We couldn't create your flashcards.");
+      }
+    }
+  }
 
   // Error: nothing to generate
-  if (!state) {
+  if (!hasChoices) {
     return (
       <main className="lib-page">
         <div className="lib-message" role="alert">
           <p>There's nothing to generate. Start from the Create flashcards form.</p>
           <Link to={ROUTES.create(id)} className="primary-button">
             Create flashcards
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  // Error: the AI or saving failed
+  if (error) {
+    return (
+      <main className="lib-page">
+        <div className="lib-message" role="alert">
+          <p>{error}</p>
+          <p>Nothing was saved. You can try again from the form.</p>
+          <Link to={ROUTES.create(id)} className="primary-button" replace>
+            Back to Create flashcards
           </Link>
         </div>
       </main>
@@ -71,7 +136,7 @@ export default function GeneratingFlashcards() {
         </p>
 
         <div className="fc-gen-bar" role="progressbar" aria-label="Generating flashcards">
-          <div className="fc-gen-fill" style={{ animationDuration: `${GENERATING_MS}ms` }} />
+          <div className="fc-gen-fill" style={{ animationDuration: `${STEP_MS * (STEPS.length - 1)}ms` }} />
         </div>
         {/* the key makes each new step fade in */}
         <p key={stepIndex} className="fc-gen-step" aria-live="polite">

@@ -6,6 +6,7 @@ import {
   submitAttempt,
   getAttempt,
   getMyAttempts,
+  getMyScoreSummary,
 } from "../controllers/quizAttemptController.js";
 
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
@@ -20,6 +21,9 @@ router.post("/", startAttempt);
 
 // The user's submitted attempts on one quiz (?quizId=...)
 router.get("/", getMyAttempts);
+
+// Dashboard: total points and recent scores (before /:id so "summary" is not read as an ID)
+router.get("/summary", getMyScoreSummary);
 
 // One attempt: continue playing, or view its results
 router.get("/:id", getAttempt);

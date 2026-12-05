@@ -16,6 +16,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import quizAttemptRoutes from "./routes/quizAttemptRoutes.js";
+import commentRoutes from "./routes/commentRoutes.js";
 
 const app = express();
 
@@ -58,6 +59,9 @@ app.use("/api/materials", materialRoutes);
 
 // Flashcard routes
 app.use("/api/flashcards", flashcardRoutes);
+
+// Comment and reply routes
+app.use("/api/comments", commentRoutes);
 
 // Health check route
 app.get("/api/health", (req, res) => {

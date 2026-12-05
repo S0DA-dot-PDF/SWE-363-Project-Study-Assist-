@@ -5,6 +5,8 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "../Style/style.css";
 import "../Style/live.css";
 import "../Style/addToStyle.css";
+import "../Style/tokens.css";
+import "../Style/bootstrapColours.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

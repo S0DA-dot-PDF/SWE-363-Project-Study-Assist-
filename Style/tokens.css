@@ -1,0 +1,189 @@
+/* =========================================================
+   tokens.css — Study Assist
+   Values only. Nothing in this file styles an element.
+   Import first, before every other stylesheet.
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   1. PALETTE
+   Raw colours. Components never use these directly —
+   use the colour roles in sections 3 and 4.
+   --------------------------------------------------------- */
+:root {
+  /* KFUPM Identity Guideline v3 — primary palette */
+  --kfupm-forest: #00573f;
+  --kfupm-green: #008540;
+  --kfupm-stone: #aa8a00;
+  --kfupm-gold: #dac961;
+  --kfupm-petrol: #003e51;
+  --kfupm-light-gray: #d9dae4;
+  --kfupm-dark-gray: #373938;
+
+  /* KFUPM Identity Guideline v3 — college colours */
+  --kfupm-ccm-gray: #97a5b9;
+  --kfupm-maroon: #981b32;
+
+  /* Extended shades, derived from the colours above */
+  --white: #ffffff;
+  --sand-50: #f6f1e4;
+  --gold-50: #f6efd3;
+  --sand-500: #b9b19c;
+  --mint-50: #e6f0ea;
+  --forest-200: #b5cfc2;
+  --gray-500: #6b6d6c;
+  --gray-600: #4a4c4b;
+  --petrol-950: #0a2630;
+  --petrol-700: #14576c;
+  --petrol-500: #3e6b7c;
+  --ccm-gray-800: #344c59;
+  --slate-300: #c3c8d2;
+  --green-50: #eaf4ec;
+  --green-200: #7fd1a3;
+  --maroon-800: #7a1528;
+  --maroon-50: #f7e9ec;
+  --rose-300: #f0a9b6;
+  --rose-200: #f6c6cf;
+}
+
+
+/* ---------------------------------------------------------
+   2. SHARED
+   The same in day and night.
+   --------------------------------------------------------- */
+:root {
+  /* Font */
+  --font-family: "Poppins", Arial, sans-serif;
+
+  /* Text sizes — headings scale between phone (360px) and laptop (1280px) widths */
+  --text-sm: 0.875rem;                                           /* 14px */
+  --text-md: 1rem;                                               /* 16px */
+  --text-lg: clamp(1.125rem, 1.076rem + 0.217vw, 1.25rem);       /* 18 → 20px */
+  --text-xl: clamp(1.375rem, 1.277rem + 0.435vw, 1.625rem);      /* 22 → 26px */
+  --text-2xl: clamp(1.625rem, 1.478rem + 0.652vw, 2rem);         /* 26 → 32px */
+  --text-display: clamp(2rem, 1.756rem + 1.087vw, 2.625rem);     /* 32 → 42px */
+
+  /* Corners */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+
+/* ---------------------------------------------------------
+   3. DAY (default)
+   Colour roles: named by what they are for.
+   --------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Surfaces and text */
+  --color-bg: var(--sand-50);
+  --color-surface: var(--white);
+  --color-text: var(--kfupm-dark-gray);
+  --color-text-label: var(--gray-600);
+  --color-text-muted: var(--gray-500);
+
+  /* Lines and fields */
+  --color-border: var(--sand-500);
+  --color-box-border: transparent;
+  --color-input-bg: var(--white);
+
+  /* Primary action */
+  --color-primary: var(--kfupm-forest);
+  --color-primary-hover: var(--kfupm-green);
+  --color-primary-soft: var(--mint-50);
+  --color-on-primary: var(--white);
+  --color-focus-ring: rgba(0, 87, 63, 0.18);
+
+  /* Second highlight */
+  --color-accent: var(--kfupm-stone);
+  --color-accent-soft: var(--gold-50);
+  --color-on-accent: var(--white);
+
+  /* Side menu */
+  --color-sidebar: var(--kfupm-forest);
+  --color-on-sidebar: var(--forest-200);
+  --color-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --color-sidebar-active-bg: rgba(255, 255, 255, 0.14);
+  --color-sidebar-active-fg: var(--white);
+
+  /* Feedback */
+  --color-danger: var(--kfupm-maroon);
+  --color-danger-hover: var(--maroon-800);
+  --color-danger-soft: var(--maroon-50);
+  --color-on-danger: var(--white);
+  --color-success: var(--kfupm-green);
+  --color-success-soft: var(--green-50);
+  --color-on-success: var(--white);
+
+  /* Dimmed page behind a modal or open menu */
+  --color-overlay: rgba(55, 57, 56, 0.55);
+
+  /* Links */
+  --link-decoration: none;
+
+  /* Shadows */
+  --shadow-card: 0 8px 25px rgba(0, 0, 0, 0.08);
+  --shadow-soft: 0 4px 15px rgba(0, 0, 0, 0.06);
+}
+
+
+/* ---------------------------------------------------------
+   4. NIGHT
+   Turn on with <html data-theme="night">.
+   Overrides every colour role from section 3.
+   --------------------------------------------------------- */
+:root[data-theme="night"] {
+  color-scheme: dark;
+
+  /* Surfaces and text */
+  --color-bg: var(--petrol-950);
+  --color-surface: var(--kfupm-petrol);
+  --color-text: var(--kfupm-light-gray);
+  --color-text-label: var(--slate-300);
+  --color-text-muted: var(--kfupm-ccm-gray);
+
+  /* Lines and fields */
+  --color-border: var(--petrol-500);
+  --color-box-border: var(--petrol-700);
+  --color-input-bg: var(--petrol-950);
+
+  /* Primary action */
+  --color-primary: var(--kfupm-light-gray);
+  --color-primary-hover: var(--white);
+  --color-primary-soft: rgba(217, 218, 228, 0.1);
+  --color-on-primary: var(--petrol-950);
+  --color-focus-ring: rgba(217, 218, 228, 0.25);
+
+  /* Second highlight */
+  --color-accent: var(--kfupm-ccm-gray);
+  --color-accent-soft: rgba(218, 201, 97, 0.15);
+  --color-on-accent: var(--petrol-950);
+
+  /* Side menu */
+  --color-sidebar: var(--ccm-gray-800);
+  --color-on-sidebar: var(--slate-300);
+  --color-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --color-sidebar-active-bg: var(--kfupm-light-gray);
+  --color-sidebar-active-fg: var(--petrol-950);
+
+  /* Feedback */
+  --color-danger: var(--rose-300);
+  --color-danger-hover: var(--rose-200);
+  --color-danger-soft: rgba(240, 169, 182, 0.14);
+  --color-on-danger: var(--petrol-950);
+  --color-success: var(--green-200);
+  --color-success-soft: rgba(127, 209, 163, 0.14);
+  --color-on-success: var(--petrol-950);
+
+  /* Dimmed page behind a modal or open menu */
+  --color-overlay: rgba(0, 0, 0, 0.6);
+
+  /* Links */
+  --link-decoration: underline;
+
+  /* Shadows */
+  --shadow-card: 0 8px 25px rgba(0, 0, 0, 0.4);
+  --shadow-soft: 0 4px 15px rgba(0, 0, 0, 0.3);
+}

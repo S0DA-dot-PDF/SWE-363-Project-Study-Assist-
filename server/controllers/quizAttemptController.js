@@ -454,3 +454,42 @@ export const getMyAttempts = async (req, res) => {
   }
 };
 
+
+// ========================================
+// GET /api/attempts/summary
+// For the dashboard: total quiz points earned and the 5 most recent results
+// ========================================
+
+export const getMyScoreSummary = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    const [totals] = await QuizAttempt.aggregate([
+      { $match: { userId, status: "submitted" } },
+      { $group: { _id: null, totalPoints: { $sum: "$score" }, quizzesTaken: { $sum: 1 } } },
+    ]);
+
+    const recent = await QuizAttempt.find({ userId, status: "submitted" })
+      .sort({ submittedAt: -1 })
+      .limit(5)
+      .populate("quizId", "title")
+      .select("quizId score maxScore percentage submittedAt");
+
+    return res.status(200).json({
+      success: true,
+      totalPoints: totals ? totals.totalPoints : 0,
+      quizzesTaken: totals ? totals.quizzesTaken : 0,
+      recentScores: recent.map((attempt) => ({
+        attemptId: attempt._id,
+        quizId: attempt.quizId ? attempt.quizId._id : null,
+        quizTitle: attempt.quizId ? attempt.quizId.title : "Deleted quiz",
+        score: attempt.score,
+        maxScore: attempt.maxScore,
+        percentage: attempt.percentage,
+        submittedAt: attempt.submittedAt,
+      })),
+    });
+  } catch (error) {
+    return handleError(res, error, "Failed to load your scores");
+  }
+};
