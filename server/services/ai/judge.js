@@ -3,7 +3,7 @@
 // Only the items and their quotes are sent, not the full material, to save tokens.
 // If the judge fails for any reason, the code-checked items are used instead.
 
-const aiConfig = require('../../config/ai');
+const aiConfig = require('../../../config/ai');
 const { callGemini } = require('./geminiClient');
 const { loadPrompt, fill } = require('./promptLoader');
 const { JUDGE_SCHEMA } = require('./schemas');

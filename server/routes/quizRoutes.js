@@ -17,6 +17,8 @@ import {
   // deleteQuestion,
 } from "../controllers/quizController.js";
 
+import { getQuizAnalytics, exportQuizResultsCsv } from "../controllers/quizAnalyticsController.js";
+
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
@@ -49,6 +51,10 @@ router.post("/:id/questions/ai", addAiQuestions);
 // Publish (only when the quiz passes every check) and unpublish (back to draft)
 router.post("/:id/publish", publishQuiz);
 router.post("/:id/unpublish", unpublishQuiz);
+
+// Analytics and CSV export of the results (quiz owner only)
+router.get("/:id/analytics", getQuizAnalytics);
+router.get("/:id/analytics/export", exportQuizResultsCsv);
 
 // ----------------------------------------------------------------------
 // Single-question routes: kept for later, in case a page needs to save

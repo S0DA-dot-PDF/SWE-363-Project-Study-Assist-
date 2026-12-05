@@ -1,6 +1,12 @@
 import express from "express";
 
-import { generateQuiz, generateFlashcards } from "../controllers/aiController.js";
+import {
+  generateQuiz,
+  generateFlashcards,
+  startTutorChat,
+  getTutorChat,
+  continueTutorChat,
+} from "../controllers/aiController.js";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
 import { uploadMaterials } from "../middleware/uploadMaterials.js";
 import { aiRateLimit } from "../middleware/aiRateLimit.js";
@@ -14,6 +20,10 @@ router.use(protect, authorizeRoles("student", "educator"));
 router.post("/quiz", uploadMaterials, aiRateLimit, generateQuiz);
 router.post("/flashcards", uploadMaterials, aiRateLimit, generateFlashcards);
 
-// Tutor chat routes are added in step 7
+// Tutor chat about a wrongly answered question in a submitted attempt
+// (each new explanation or reply is one AI request, so both count toward the daily limit)
+router.post("/chat", aiRateLimit, startTutorChat);
+router.get("/chat/:id", getTutorChat);
+router.post("/chat/:id/messages", aiRateLimit, continueTutorChat);
 
 export default router;

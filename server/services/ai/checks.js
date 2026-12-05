@@ -1,7 +1,7 @@
 // server/aiLogic/services/ai/checks.js
 // Input checks (before calling Gemini) and output cleaning (after).
 
-const aiConfig = require('../../config/ai');
+const aiConfig = require('../../../config/ai');
 const { AiServiceError, badOutput } = require('./errors');
 const { KNOWLEDGE_TYPES, BLOOM_LEVELS, CARD_TYPES } = require('./schemas');
 const { estimateTimeLimit } = require('./timing');

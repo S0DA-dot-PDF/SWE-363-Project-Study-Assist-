@@ -6,7 +6,7 @@
 //   4. Judge keeps only items that follow the rules
 //   5. Return the requested number of items for the user to review
 
-const aiConfig = require('../../config/ai');
+const aiConfig = require('../../../config/ai');
 const { callGemini } = require('./geminiClient');
 const { loadPrompt, fill } = require('./promptLoader');
 const { MCQ_SCHEMA, FLASHCARD_SCHEMA } = require('./schemas');

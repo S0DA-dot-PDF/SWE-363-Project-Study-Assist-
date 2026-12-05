@@ -2,7 +2,7 @@
 // Suggests how many seconds a question should get, so longer or harder questions get more time.
 // Calculated in code (no AI call): free, predictable and the same for every player.
 
-const aiConfig = require('../../config/ai');
+const aiConfig = require('../../../config/ai');
 
 function countWords(text) {
   return text.split(/\s+/).filter(Boolean).length;

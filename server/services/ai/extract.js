@@ -8,7 +8,7 @@
 const path = require('path');
 const mammoth = require('mammoth');
 const { PDFParse } = require('pdf-parse');
-const aiConfig = require('../../config/ai');
+const aiConfig = require('../../../config/ai');
 const { callGemini } = require('./geminiClient');
 const { loadPrompt } = require('./promptLoader');
 const { AiServiceError } = require('./errors');

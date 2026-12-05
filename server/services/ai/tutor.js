@@ -9,7 +9,7 @@
 // This file does not save anything. It receives the chat `session` and returns the updated
 // one; the controller saves it (ChatSession model) between requests.
 
-const aiConfig = require('../../config/ai');
+const aiConfig = require('../../../config/ai');
 const { callGemini } = require('./geminiClient');
 const { loadPrompt, fill } = require('./promptLoader');
 const { TUTOR_EXPLAIN_SCHEMA, TUTOR_REPLY_SCHEMA, TUTOR_PRACTICE_SCHEMA } = require('./schemas');
@@ -45,11 +45,12 @@ function checkContext(context) {
   const { question, options, correctAnswer, studentAnswer, sourceQuote, explanation } = context;
 
   if (!isText(question)) throw invalid('Question text is required.', 'QUESTION_MISSING');
-  if (!Array.isArray(options) || options.length !== 4 || !options.every(isText)) {
-    throw invalid('The question must have exactly 4 options.', 'INVALID_OPTIONS');
+  if (!Array.isArray(options) || (options.length !== 2 && options.length !== 4) || !options.every(isText)) {
+    throw invalid('The question must have 2 or 4 options.', 'INVALID_OPTIONS');
   }
-  if (!isIndex(correctAnswer) || !isIndex(studentAnswer)) {
-    throw invalid('correctAnswer and studentAnswer must be option numbers from 0 to 3.', 'INVALID_ANSWER_INDEX');
+  const isOption = (value) => Number.isInteger(value) && value >= 0 && value < options.length;
+  if (!isOption(correctAnswer) || !isOption(studentAnswer)) {
+    throw invalid('correctAnswer and studentAnswer must be one of the options.', 'INVALID_ANSWER_INDEX');
   }
   if (correctAnswer === studentAnswer) {
     throw invalid('This answer was correct, so there is nothing to explain.', 'ANSWER_WAS_CORRECT');

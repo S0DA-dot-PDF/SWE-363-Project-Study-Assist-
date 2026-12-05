@@ -2,7 +2,7 @@
 // The only file that talks to Gemini.
 
 const { GoogleGenAI, ApiError } = require('@google/genai');
-const aiConfig = require('../../config/ai');
+const aiConfig = require('../../../config/ai');
 const { AiServiceError, badOutput } = require('./errors');
 
 let client = null;
