@@ -354,6 +354,10 @@ Phase 5 connects the submitted React workflows to the Express API and MongoDB At
 | Live Match | Match creation from published quizzes, authenticated joining, timed answers, scoring, and separate student and educator results. |
 | Support tickets and advertisements | Persistent ticket submission and admin actions, plus image upload, publication, and saved advertisement history. |
 | Notifications | In-app alerts for quiz publication, comments and replies, tickets, and role changes, plus account-status emails. |
+| Library management | Library creation, ownership and membership, unique joining codes, role-based access, and conditional cascading deletion using MongoDB transactions. |
+| Materials management | PDF and DOCX uploads, GridFS file storage, file validation, material retrieval and deletion, and authorized material access. |
+| Flashcards | Flashcard set creation using AI, retrieval, editing and deleting, shared library access, owner-only modification. |
+| Comments and replies | Authenticated comment submission, educator replies, access control, and notifications for comments and replies. |
 
 ### Mock Data and Simulated Functionality
 
