@@ -101,7 +101,7 @@ export default function PlayerLeaderboard() {
 
   return (
     <div className="live-join-page live-stars-page">
-      <div className="live-join-card">
+      <div className="live-join-card live-results-full">
         <nav className="live-topnav" aria-label="Page">
           <button type="button" onClick={goBack}>← Back</button>
         </nav>

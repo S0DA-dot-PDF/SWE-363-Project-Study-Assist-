@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../../config/api.js";
 
 function Profile() {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ function Profile() {
 
       try {
         const response = await fetch(
-          "http://localhost:5001/api/users/profile",
+          `${API_BASE_URL}/users/profile`,
           {
             headers: {
               Authorization: `Bearer ${accessToken}`,
@@ -81,7 +82,7 @@ function Profile() {
 
       if (accessToken) {
         await fetch(
-          "http://localhost:5001/api/auth/logout",
+          `${API_BASE_URL}/auth/logout`,
           {
             method: "POST",
             headers: {

@@ -2,6 +2,7 @@
 //Importing Tools
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../config/api.js";
 
 function SignUp() {
   const navigate = useNavigate();
@@ -62,7 +63,7 @@ function SignUp() {
 
       // Send the registration data to the back-end
       const response = await fetch(
-        "http://localhost:5001/api/auth/register",
+        `${API_BASE_URL}/auth/register`,
         {
           method: "POST",
           headers: {

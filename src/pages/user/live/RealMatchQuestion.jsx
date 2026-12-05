@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useMatch } from 'react-router-dom';
 import {
   getBackendCurrentQuestion,
   progressBackendMatch,
   submitBackendAnswer,
 } from './liveMatchApi.js';
+import QuizAnswers, { useFitText } from '../quiz/QuizAnswers.jsx';
 
 export default function RealMatchQuestion({ matchId, isHost = false }) {
   const [game, setGame] = useState(null);
@@ -105,6 +106,93 @@ export default function RealMatchQuestion({ matchId, isHost = false }) {
     }
   }
 
+  if (question && game.status !== 'finished') {
+    const timeLimit = question.timeLimitSeconds || 30;
+    const timePercentage = Math.min(100, (secondsLeft / timeLimit) * 100);
+    const points = question.points ?? 1;
+
+    return (
+      <main className={isHost ? 'live-game-page quiz-play live-host-screen' : 'live-game-page quiz-play'}>
+        {/* Host: the whole card blinks in the last 5 seconds */}
+        <div className={isHost && secondsLeft > 0 && secondsLeft <= 5 ? 'live-game-card live-host-card-ending' : 'live-game-card'}>
+          <header className="quiz-play-top">
+            <div
+              className={secondsLeft <= 5 ? 'live-game-footer live-game-footer-low quiz-play-timer' : 'live-game-footer quiz-play-timer'}
+              role="progressbar"
+              aria-label="Time remaining"
+              aria-valuenow={secondsLeft}
+              aria-valuemin="0"
+              aria-valuemax={timeLimit}
+            >
+              <div className="live-timer-bar">
+                <div className="live-timer-fill" style={{ width: `${timePercentage}%` }} />
+              </div>
+              <span className="live-timer-seconds" aria-live="polite">{secondsLeft}</span>
+            </div>
+
+            <p className="live-rank" aria-label={`Question ${game.questionIndex + 1} of ${game.totalQuestions}`}>
+              #{game.questionIndex + 1}
+            </p>
+            <p className="live-points" aria-label={`${points} ${points === 1 ? 'point' : 'points'}`}>
+              <span className="live-points-symbol" aria-hidden="true">★</span>
+              {points}
+            </p>
+          </header>
+
+          {(loadError || actionError) && <p className="quiz-play-error" role="alert">{loadError || actionError}</p>}
+
+          {isHost ? (
+            <>
+              {/* Host: the question fills the screen (for the projector) */}
+              <HostQuestionText text={question.text} />
+
+              <footer className="quiz-play-bottom">
+                <span className="quiz-play-save">
+                  Question {game.questionIndex + 1} of {game.totalQuestions}
+                  {secondsLeft === 0 && ' · Time is up'}
+                </span>
+                <button type="button" className="btn btn-outline-primary quiz-play-next" onClick={() => advance('finish')} disabled={busy}>
+                  Finish match
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary quiz-play-next"
+                  onClick={() => advance('next')}
+                  disabled={busy || game.questionIndex + 1 >= game.totalQuestions}
+                >
+                  Next question
+                </button>
+              </footer>
+            </>
+          ) : (
+            <>
+              {/* Student: the question and the answer boxes */}
+              <h1 className="quiz-play-question">{question.text}</h1>
+
+              <QuizAnswers
+                key={question.id}
+                options={question.options}
+                chosenIndex={chosen}
+                disabled={busy || chosen != null || secondsLeft === 0}
+                onChoose={choose}
+              />
+
+              <footer className="quiz-play-bottom">
+                <span className="quiz-play-save" role="status">
+                  {chosen != null
+                    ? 'Answer submitted. Waiting for the next question…'
+                    : secondsLeft === 0
+                      ? 'Time is up. Waiting for the educator…'
+                      : ''}
+                </span>
+              </footer>
+            </>
+          )}
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="live-game-page">
       <section className="live-real-card">
@@ -118,57 +206,20 @@ export default function RealMatchQuestion({ matchId, isHost = false }) {
           </>
         ) : !question ? (
           !loadError && <p role="status">Loading question…</p>
-        ) : (
-          <>
-            <div className="live-real-header">
-              <span>Question {game.questionIndex + 1} of {game.totalQuestions}</span>
-              <strong className="live-real-timer">
-                {secondsLeft > 0 ? `${secondsLeft}s left` : 'Time is up'}
-              </strong>
-            </div>
-
-            <h1 className="live-real-question">{question.text}</h1>
-
-            {isHost ? (
-              <div className="live-real-actions">
-                <button
-                  type="button"
-                  className="live-primary-button"
-                  onClick={() => advance('next')}
-                  disabled={busy || game.questionIndex + 1 >= game.totalQuestions}
-                >
-                  Next question
-                </button>
-                <button
-                  type="button"
-                  className="live-secondary-button"
-                  onClick={() => advance('finish')}
-                  disabled={busy}
-                >
-                  Finish match
-                </button>
-              </div>
-            ) : (
-              <div className="live-real-options">
-                {question.options.map((option, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    className="live-real-option"
-                    aria-pressed={chosen === index}
-                    onClick={() => choose(index)}
-                    disabled={busy || chosen != null || secondsLeft === 0}
-                  >
-                    {option}
-                  </button>
-                ))}
-                {chosen != null && <p role="status">Answer submitted.</p>}
-                {secondsLeft === 0 && <p>Waiting for the educator…</p>}
-              </div>
-            )}
-          </>
-        )}
+        ) : null}
       </section>
     </main>
+  );
+}
+// The host's question grows to fill the space between the header and the buttons
+function HostQuestionText({ text }) {
+  const boxRef = useRef(null);
+  const textRefs = useRef([]);
+  useFitText(boxRef, textRefs, { min: 24, max: 140, padX: 48, padY: 32 }, [text]);
+
+  return (
+    <div ref={boxRef} className="live-host-question">
+      <h1 ref={(element) => { textRefs.current[0] = element; }} className="live-host-question-text">{text}</h1>
+    </div>
   );
 }
