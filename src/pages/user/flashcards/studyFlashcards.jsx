@@ -28,6 +28,8 @@ const ROUTES = {
 
 const SWIPE_DISTANCE = 100; // how far (px) a card must be dragged to count as an answer
 const LEAVE_MS = 250; // how long the card takes to slide away
+const BURST_MS = 900; // how long the stars / ?? show after marking a card
+const STAR_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
 // Returns a new array in random order (Fisher–Yates shuffle)
 function shuffle(list) {
@@ -164,6 +166,7 @@ function StudySession({ id, state }) {
   const [dragStart, setDragStart] = useState(null); // where the finger / mouse went down, while dragging
   const [dragX, setDragX] = useState(0); // how far the card has been dragged (negative = left)
   const [leaving, setLeaving] = useState(null); // "left" | "right" while the card slides away
+  const [burst, setBurst] = useState(null); // { kind: "right" | "wrong", id } while the feedback shows
 
   const current = deck[0];
   const done = cards.length > 0 && deck.length === 0;
@@ -172,6 +175,10 @@ function StudySession({ id, state }) {
   function answer(isRight) {
     if (!flipped || leaving) return; // look at the answer first
     setLeaving(isRight ? "right" : "left");
+
+    const burstId = Date.now();
+    setBurst({ kind: isRight ? "right" : "wrong", id: burstId });
+    setTimeout(() => setBurst((shown) => (shown && shown.id === burstId ? null : shown)), BURST_MS);
     setTimeout(() => {
       const rest = deck.slice(1);
       setDeck(isRight ? rest : putBackLater(rest, current));
@@ -328,6 +335,22 @@ function StudySession({ id, state }) {
             >
               Right
             </button>
+
+            {/* Feedback: stars for right, ?? for wrong */}
+            {burst && (
+              <span key={burst.id} className="fc-burst" aria-hidden="true">
+                {burst.kind === "right" ? (
+                  <>
+                    {STAR_ANGLES.map((angle) => (
+                      <span key={angle} className="fc-star" style={{ "--angle": `${angle}deg` }}>★</span>
+                    ))}
+                    <span className="fc-star fc-star-main">★</span>
+                  </>
+                ) : (
+                  <span className="fc-question-marks">??</span>
+                )}
+              </span>
+            )}
           </section>
 
           <p className="fc-study-hint" aria-live="polite">

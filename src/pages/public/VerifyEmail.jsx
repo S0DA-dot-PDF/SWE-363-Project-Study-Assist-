@@ -2,6 +2,7 @@
 //Importing Tools
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../config/api.js";
 
 function VerifyEmail() {
   const location = useLocation();
@@ -38,7 +39,7 @@ function VerifyEmail() {
         setMessage("");
 
         const response = await fetch(
-          `http://localhost:5001/api/auth/verify-email?token=${encodeURIComponent(
+          `${API_BASE_URL}/auth/verify-email?token=${encodeURIComponent(
             token
           )}`
         );
@@ -90,7 +91,7 @@ function VerifyEmail() {
       setMessage("");
 
       const response = await fetch(
-        "http://localhost:5001/api/auth/resend-verification",
+        `${API_BASE_URL}/auth/resend-verification`,
         {
           method: "POST",
           headers: {

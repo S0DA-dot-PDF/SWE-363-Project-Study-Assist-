@@ -4031,7 +4031,7 @@ body {
   display: block;
   padding: 12px 16px;
   border-radius: 12px;
-  background-color: var(--sand-50, #f6f1e4);
+  background-color: var(--color-bg, #f6f1e4);
   color: var(--color-text, #373938);
   text-decoration: none;
   transition: background-color 0.2s ease;

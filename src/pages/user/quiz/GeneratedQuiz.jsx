@@ -6,8 +6,7 @@ import {
   submitQuizAttempt,
   getQuizForEdit,
 } from "../../data";
-
-const OPTION_LETTERS = ["A", "B", "C", "D"];
+import QuizAnswers from "./QuizAnswers.jsx";
 
 // Play: /quizzes/:id/play — saves an attempt (auto-save, resume, scored by the server)
 // Preview: /quizzes/:id/preview — the owner tries the quiz; nothing is saved
@@ -241,74 +240,69 @@ function GeneratedQuiz({ preview = false }) {
 
   const timePercentage = (timeRemaining / currentQuestion.timeLimitSeconds) * 100;
 
+  const timeLow = timeRemaining <= 5;
+  const points = currentQuestion.points;
+
   return (
-    <main className="container py-5">
-      <div className="bg-white border rounded-4 p-4 mx-auto quiz-form">
-        <div className="d-flex justify-content-between align-items-center gap-2">
-          <h1>{quiz.title}</h1>
+    <main className="live-game-page quiz-play">
+      <div className="live-game-card">
+        <header className="quiz-play-top">
+          <div
+            className={timeLow ? "live-game-footer live-game-footer-low quiz-play-timer" : "live-game-footer quiz-play-timer"}
+            role="progressbar"
+            aria-label="Time remaining"
+            aria-valuenow={timeRemaining}
+            aria-valuemin="0"
+            aria-valuemax={currentQuestion.timeLimitSeconds}
+          >
+            <div className="live-timer-bar">
+              <div className="live-timer-fill" style={{ width: `${timePercentage}%` }} />
+            </div>
+            <span className="live-timer-seconds" aria-live="polite">{timeRemaining}</span>
+          </div>
+
+          <p className="live-rank" aria-label={`Question ${currentQuestionIndex + 1} of ${questions.length}`}>
+            #{currentQuestionIndex + 1}
+          </p>
+          <p className="live-points" aria-label={`${points} ${points === 1 ? "point" : "points"}`}>
+            <span className="live-points-symbol" aria-hidden="true">★</span>
+            {points}
+          </p>
 
           {preview && (
             <Link to={`/quizzes/${quizId}/edit`} className="btn btn-outline-primary">
               Back to editor
             </Link>
           )}
-        </div>
+        </header>
 
-        {preview && <p className="text-muted">Preview — answers are not saved.</p>}
-        {resumed && currentQuestionIndex > 0 && <p className="text-muted">Continuing where you left off.</p>}
+        <h1 className="quiz-play-question">{currentQuestion.question}</h1>
 
-        <p className="mb-2" aria-live="polite">
-          Time remaining: {timeRemaining} seconds
-        </p>
+        {/* 4 options: 2 x 2 squares. 2 options: split screen. Text grows to fill its box. */}
+        <QuizAnswers
+          key={currentQuestion.id}
+          options={currentQuestion.options}
+          chosenIndex={answers[currentQuestionIndex]}
+          disabled={isMoving}
+          onChoose={selectAnswer}
+        />
 
-        <div
-          className="progress mb-4"
-          role="progressbar"
-          aria-valuenow={timeRemaining}
-          aria-valuemin="0"
-          aria-valuemax={currentQuestion.timeLimitSeconds}
-        >
-          <div className="progress-bar" style={{ width: `${timePercentage}%` }} />
-        </div>
+        <footer className="quiz-play-bottom">
+          <span className="quiz-play-save" role="status">
+            {preview ? "Preview, answers are not saved" : saveMessage}
+            {resumed && currentQuestionIndex > 0 && !saveMessage && "Continuing where you left off"}
+          </span>
 
-        <p className="text-muted">
-          Question {currentQuestionIndex + 1} of {questions.length} · {currentQuestion.points}{" "}
-          {currentQuestion.points === 1 ? "point" : "points"}
-        </p>
-
-        <h2 className="h4 mb-4">{currentQuestion.question}</h2>
-
-        <div className="mb-4">
-          {currentQuestion.options.map((option, optionIndex) => (
-            <label key={optionIndex} className="form-check border rounded p-3 mb-2">
-              <input
-                className="form-check-input"
-                type="radio"
-                name={`question-${currentQuestion.id}`}
-                checked={answers[currentQuestionIndex] === optionIndex}
-                disabled={isMoving}
-                onChange={() => selectAnswer(optionIndex)}
-              />
-              <span className="form-check-label ms-2">
-                {OPTION_LETTERS[optionIndex]}. {option}
-              </span>
-            </label>
-          ))}
-        </div>
-
-        {saveMessage && <p className="text-muted small" role="status">{saveMessage}</p>}
-
-        <div className="d-flex justify-content-end">
           {isLastQuestion ? (
-            <button type="button" className="btn btn-success" disabled={isMoving} onClick={submitQuiz}>
+            <button type="button" className="btn btn-success quiz-play-next" disabled={isMoving} onClick={submitQuiz}>
               Submit Quiz
             </button>
           ) : (
-            <button type="button" className="btn btn-primary" disabled={isMoving} onClick={goToNextQuestion}>
+            <button type="button" className="btn btn-primary quiz-play-next" disabled={isMoving} onClick={goToNextQuestion}>
               Next
             </button>
           )}
-        </div>
+        </footer>
       </div>
     </main>
   );

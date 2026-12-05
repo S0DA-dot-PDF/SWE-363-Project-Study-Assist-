@@ -1375,3 +1375,262 @@
     padding: 8px 4px;
   }
 }
+
+/* Quiz play page (QZ-03) — uses the live question layout */
+.quiz-play {
+  height: 100vh;
+  height: 100dvh; /* exactly one screen, so the answer boxes keep their size */
+  min-height: 0;
+}
+
+.quiz-play .live-game-card {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.quiz-play-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.quiz-play-timer {
+  flex: 1;
+  min-width: 200px;
+}
+
+.quiz-play .live-timer-seconds {
+  min-width: 40px;
+  font-size: clamp(22px, 2vw, 32px);
+}
+
+.quiz-play .live-rank,
+.quiz-play .live-points {
+  margin: 0;
+}
+
+.quiz-play-question {
+  margin: 0;
+  color: var(--color-text);
+  font-size: clamp(28px, 4vw, 58px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.quiz-play-options {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr); /* the boxes share the space; the text adapts to them */
+}
+
+.quiz-play-options-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.quiz-play-option {
+  container-type: normal;
+  overflow: hidden;
+  padding: 16px 20px;
+}
+
+.quiz-play-option-text {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: normal; /* never split a word; the text gets smaller instead */
+}
+
+.quiz-play-bottom {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+}
+
+.quiz-play-save {
+  margin-right: auto;
+  color: var(--color-text-label);
+  font-size: 15px;
+}
+
+.quiz-play-next {
+  min-width: 160px;
+  padding: 14px 28px;
+  font-size: clamp(18px, 1.5vw, 24px);
+}
+
+@media (max-width: 600px) {
+  .quiz-play-options,
+  .quiz-play-options-2 {
+    grid-template-columns: 1fr;
+    grid-auto-rows: minmax(72px, 1fr);
+  }
+
+  .quiz-play-next {
+    width: 100%;
+  }
+
+  .quiz-play-bottom {
+    flex-wrap: wrap;
+  }
+}
+
+/* Live match (real): host screen shows only the question, as large as it fits */
+.live-host-question {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+  overflow: hidden;
+  padding: 16px 24px;
+}
+
+.live-host-question-text {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.quiz-play-error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+/* Host screen: the whole card blinks red in the last 5 seconds */
+.live-host-card-ending {
+  animation: live-host-blink 1s ease-in-out infinite;
+}
+
+@keyframes live-host-blink {
+  0%, 100% {
+    border-color: var(--color-border);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    border-color: var(--color-danger);
+    background-color: var(--color-danger-soft, var(--color-surface));
+    box-shadow: 0 0 0 6px var(--color-danger);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-host-card-ending {
+    animation: none;
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 4px var(--color-danger);
+  }
+}
+
+/* Results pages (host podium and student score) fill the screen; same look, larger */
+.live-join-card.live-results-full {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2vh, 24px);
+  max-width: min(1200px, 100%);
+  min-height: calc(100vh - 48px);
+  min-height: calc(100dvh - 48px);
+  padding: clamp(24px, 4vw, 56px);
+}
+
+.live-results-full h1 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 60px);
+  text-align: center;
+}
+
+.live-results-full .live-podium {
+  flex: 1;
+  gap: clamp(12px, 2.5vw, 40px);
+  margin: 0;
+}
+
+.live-results-full .live-podium-place {
+  max-width: 320px;
+}
+
+.live-results-full .live-podium-avatar {
+  width: clamp(48px, 5.5vw, 88px);
+  height: clamp(48px, 5.5vw, 88px);
+  font-size: clamp(20px, 2.2vw, 36px);
+}
+
+.live-results-full .live-podium-1 .live-podium-avatar {
+  width: clamp(64px, 7.5vw, 120px);
+  height: clamp(64px, 7.5vw, 120px);
+  font-size: clamp(26px, 3vw, 48px);
+}
+
+.live-results-full .live-podium-name {
+  font-size: clamp(16px, 1.8vw, 30px);
+}
+
+.live-results-full .live-podium-points {
+  font-size: clamp(14px, 1.4vw, 22px);
+}
+
+.live-results-full .live-podium-block {
+  font-size: clamp(32px, 4.5vw, 72px);
+}
+
+.live-results-full .live-podium-1 .live-podium-block {
+  height: clamp(160px, 34vh, 380px);
+}
+
+.live-results-full .live-podium-2 .live-podium-block {
+  height: clamp(120px, 25vh, 280px);
+}
+
+.live-results-full .live-podium-3 .live-podium-block {
+  height: clamp(90px, 18vh, 200px);
+}
+
+.live-results-full .live-score-display {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+}
+
+.live-results-full .live-code-label,
+.live-results-full .live-score-caption {
+  font-size: clamp(16px, 1.8vw, 28px);
+}
+
+.live-results-full .live-score-number {
+  font-size: clamp(80px, 14vw, 220px);
+}
+
+.live-results-full .live-results-summary,
+.live-results-full .live-perfect {
+  font-size: clamp(18px, 2.2vw, 34px);
+  text-align: center;
+}
+
+.live-results-full .live-primary-button,
+.live-results-full .live-secondary-button {
+  padding: 14px 24px;
+  font-size: clamp(16px, 1.4vw, 22px);
+}
+
+@media (max-width: 600px) {
+  .live-results-full .live-podium-1 .live-podium-block {
+    height: clamp(120px, 26vh, 220px);
+  }
+
+  .live-results-full .live-podium-2 .live-podium-block {
+    height: clamp(90px, 19vh, 160px);
+  }
+
+  .live-results-full .live-podium-3 .live-podium-block {
+    height: clamp(70px, 13vh, 120px);
+  }
+}
