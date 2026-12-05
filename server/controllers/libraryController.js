@@ -1,6 +1,14 @@
 import mongoose from "mongoose";
 import Library from "../models/Library.js";
 import generateLibraryJoinCode from "../utils/generateLibraryJoinCode.js";
+import Material from "../models/Material.js";
+import FlashcardSet from "../models/FlashcardSet.js";
+import Quiz from "../models/Quiz.js";
+import QuizAttempt from "../models/QuizAttempt.js";
+import Comment from "../models/Comment.js";
+import LiveMatch from "../models/LiveMatch.js";
+import ChatSession from "../models/ChatSession.js";
+import { deleteMaterialFile } from "../services/fileStorageService.js";
 
 const MAX_CODE_ATTEMPTS = 5;
 
@@ -760,5 +768,222 @@ export const getLibraryMembers = async (req, res) => {
       success: false,
       message: "Failed to retrieve library members.",
     });
+  }
+};
+
+
+// ========================================
+// DELETE /api/libraries/:id
+// Conditional cascading deletion
+// ========================================
+export const deleteLibrary = async (req, res) => {
+  let session;
+
+  try {
+    const { id } = req.params;
+    const userId = req.user._id;
+
+    // Validate the library ID
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid library ID.",
+      });
+    }
+
+    session = await mongoose.startSession();
+
+    // Create errors with appropriate HTTP status codes
+    const createError = (status, message) => {
+      const error = new Error(message);
+      error.status = status;
+      return error;
+    };
+
+    // Execute database operations in one transaction
+    const fileIds = await session.withTransaction(async () => {
+      // Check library access
+      const library = await Library.findOne({
+        _id: id,
+        $or: [
+          { ownerId: userId },
+          { memberIds: userId },
+        ],
+      }).session(session);
+
+      if (!library) {
+        throw createError(
+          404,
+          "This library doesn't exist, or you don't have access to it."
+        );
+      }
+
+      // Only the owner can delete the library
+      if (String(library.ownerId) !== String(userId)) {
+        throw createError(
+          403,
+          "Only the library owner can delete this library."
+        );
+      }
+
+      // Retrieve associated quizzes
+      const quizzes = await Quiz.find({
+        libraryId: library._id,
+      })
+        .select("_id")
+        .session(session);
+
+      const quizIds = quizzes.map((quiz) => quiz._id);
+
+      // Protect quiz attempts
+      const hasAttempts = await QuizAttempt.exists({
+        $or: [
+          { libraryId: library._id },
+          { quizId: { $in: quizIds } },
+        ],
+      }).session(session);
+
+      // Protect student comments and replies
+      const hasComments = await Comment.exists({
+        $or: [
+          { libraryId: library._id },
+          { quizId: { $in: quizIds } },
+        ],
+      }).session(session);
+
+      if (hasAttempts || hasComments) {
+        throw createError(
+          409,
+          "This library cannot be deleted because it contains quiz attempts or student discussions that must be preserved."
+        );
+      }
+
+      // Protect associated live matches
+      const hasLiveMatches = await LiveMatch.exists({
+        quizId: { $in: quizIds },
+      }).session(session);
+
+      if (hasLiveMatches) {
+        throw createError(
+          409,
+          "This library cannot be deleted because its quizzes are associated with live matches."
+        );
+      }
+
+      // Protect AI tutor conversations
+      const hasTutorChats = await ChatSession.exists({
+        quizId: { $in: quizIds },
+      }).session(session);
+
+      if (hasTutorChats) {
+        throw createError(
+          409,
+          "This library cannot be deleted because its quizzes are associated with AI tutor conversations."
+        );
+      }
+
+      // Collect GridFS file IDs before deleting metadata
+      const materials = await Material.find({
+        libraryId: library._id,
+      })
+        .select("fileId")
+        .session(session);
+
+      const storedFileIds = materials.map(
+        (material) => material.fileId
+      );
+
+      // Delete material metadata
+      await Material.deleteMany(
+        { libraryId: library._id },
+        { session }
+      );
+
+      // Delete flashcard sets and embedded cards
+      await FlashcardSet.deleteMany(
+        { libraryId: library._id },
+        { session }
+      );
+
+      // Delete eligible quizzes and embedded questions
+      await Quiz.deleteMany(
+        {
+          libraryId: library._id,
+          _id: { $in: quizIds },
+        },
+        { session }
+      );
+
+      // Delete the library
+      const deletedLibrary = await Library.findOneAndDelete(
+        {
+          _id: library._id,
+          ownerId: userId,
+        },
+        { session }
+      );
+
+      if (!deletedLibrary) {
+        throw createError(
+          409,
+          "Library information changed. Please refresh and try again."
+        );
+      }
+
+      return storedFileIds;
+    });
+
+    // The transaction has committed.
+    // GridFS cleanup must happen outside the transaction.
+    const failedFileIds = [];
+
+    for (const fileId of fileIds) {
+      try {
+        await deleteMaterialFile(fileId);
+      } catch (error) {
+        failedFileIds.push(String(fileId));
+
+        console.error(
+          "Library GridFS cleanup failed:",
+          String(fileId),
+          error.message
+        );
+      }
+    }
+
+    // The library was deleted, but some files need cleanup
+    if (failedFileIds.length > 0) {
+      return res.status(200).json({
+        success: true,
+        message: "Library deleted successfully.",
+        warning:
+          "Some stored files could not be removed and require cleanup.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Library deleted successfully.",
+    });
+
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.error("Delete library error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete library. Please try again.",
+    });
+
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 };
