@@ -56,6 +56,10 @@ const quizAttemptSchema = new mongoose.Schema(
 
     startedAt: { type: Date, default: Date.now },
     lastSavedAt: { type: Date, default: Date.now }, // auto-save
+
+    // Forward-only play: the question the student is on, and when its timer started
+    currentQuestionIndex: { type: Number, min: 0, default: 0 },
+    questionStartedAt: { type: Date, default: Date.now },
     submittedAt: { type: Date, default: null },
 
     // Filled in on submit (scored on the server, never trusted from the browser)

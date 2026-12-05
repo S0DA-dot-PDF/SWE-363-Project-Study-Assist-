@@ -103,11 +103,6 @@ export async function getMaterials(libraryId) {
   return data.materials;
 }
 
-export async function getQuizzes(libraryId) {
-  await delay(200);
-  return mockQuizzes.filter((q) => q.libraryId === libraryId).map((q) => ({ ...q }));
-}
-
 export async function getFlashcardSets(libraryId) {
   await delay(200);
   return mockFlashcardSets.filter((f) => f.libraryId === libraryId).map((f) => ({ ...f }));
@@ -791,4 +786,240 @@ export async function getQuizzesForUser(userId) {
         courseCode: library.courseCode,
       };
     });
+}
+
+// ========================================
+// Quizzes, quiz attempts, analytics and the AI tutor chat
+// ========================================
+
+const QUIZ_API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5001/api").replace(/\/+$/, "");
+
+// Sends an authenticated request. Pass `form` (FormData) for file uploads, or `json` for a JSON body.
+// Errors carry .status and, for AI errors, .code (for example AI_BUSY or SOURCE_TOO_LONG).
+const quizRequest = async (url, { method = "GET", json, form } = {}) => {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    const error = new Error("Please log in again.");
+    error.status = 401;
+    throw error;
+  }
+
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  if (json !== undefined) headers["Content-Type"] = "application/json";
+
+  const response = await fetch(`${QUIZ_API_BASE}${url}`, {
+    method,
+    headers,
+    body: form || (json !== undefined ? JSON.stringify(json) : undefined),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(
+      response.status === 401
+        ? "Your session has expired. Please log in again."
+        : data?.message || "Unable to complete this action."
+    );
+    error.status = response.status;
+    error.code = data?.code;
+    throw error;
+  }
+
+  if (!data || data.success !== true) {
+    throw new Error("Invalid response from the server.");
+  }
+
+  return data;
+};
+
+const toQuery = (params = {}) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") query.set(key, value);
+  });
+  const text = query.toString();
+  return text ? `?${text}` : "";
+};
+
+// ---------- Quizzes ----------
+
+// Quizzes in one library: the owner sees all of theirs, members see published ones
+export async function getQuizzes(libraryId) {
+  const data = await quizRequest(`/quizzes${toQuery({ libraryId })}`);
+  return data.quizzes;
+}
+
+// AI questions from uploaded PDF/DOCX files (nothing is saved yet)
+// options: { count, difficulty, focus, note }
+export async function generateQuizQuestions(files, options = {}) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  Object.entries(options).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") form.append(key, value);
+  });
+
+  const data = await quizRequest("/ai/quiz", { method: "POST", form });
+  return { questions: data.questions, coverageNote: data.coverageNote, files: data.files };
+}
+
+// Creates a draft quiz. questions is optional (empty for "write questions myself")
+export async function createQuiz({ libraryId, title, description, questions }) {
+  const data = await quizRequest("/quizzes", {
+    method: "POST",
+    json: { libraryId, title, description, questions },
+  });
+  return data.quiz;
+}
+
+// Full quiz with correct answers, for the owner's editor
+export async function getQuizForEdit(quizId) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/edit`);
+  return data.quiz;
+}
+
+// settings: { title, description, availableFrom, availableUntil }
+export async function updateQuizSettings(quizId, settings) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}`, {
+    method: "PATCH",
+    json: settings,
+  });
+  return data.quiz;
+}
+
+// Save draft: replaces the quiz's questions with the editor's current list
+export async function saveQuizQuestions(quizId, questions) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/questions`, {
+    method: "PUT",
+    json: { questions },
+  });
+  return data.quiz;
+}
+
+// Adds the AI-generated questions the user kept
+export async function addAiQuestions(quizId, questions) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/questions/ai`, {
+    method: "POST",
+    json: { questions },
+  });
+  return data.quiz;
+}
+
+export async function publishQuiz(quizId) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/publish`, { method: "POST" });
+  return data.quiz;
+}
+
+export async function unpublishQuiz(quizId) {
+  const data = await quizRequest(`/quizzes/${encodeURIComponent(quizId)}/unpublish`, { method: "POST" });
+  return data.quiz;
+}
+
+// Deletes the quiz, or archives it if it already has results. Returns { deleted } or { archived }.
+export async function deleteQuiz(quizId) {
+  return quizRequest(`/quizzes/${encodeURIComponent(quizId)}`, { method: "DELETE" });
+}
+
+// ---------- Playing a quiz ----------
+
+// Starts a new attempt or resumes the unfinished one. Returns { resumed, attempt, quiz }.
+export async function startQuizAttempt(quizId) {
+  const data = await quizRequest("/attempts", { method: "POST", json: { quizId } });
+  return { resumed: data.resumed, attempt: data.attempt, quiz: data.quiz };
+}
+
+// Auto-save. answers: [{ questionId, selected }]; currentQuestionIndex moves forward (optional)
+export async function saveQuizAnswers(attemptId, answers, currentQuestionIndex) {
+  return quizRequest(`/attempts/${encodeURIComponent(attemptId)}/answers`, {
+    method: "PATCH",
+    json: { answers, currentQuestionIndex },
+  });
+}
+
+// Submits (with any last answers) and returns the results
+export async function submitQuizAttempt(attemptId, answers = []) {
+  const data = await quizRequest(`/attempts/${encodeURIComponent(attemptId)}/submit`, {
+    method: "POST",
+    json: { answers },
+  });
+  return data.result;
+}
+
+// A submitted attempt returns { result }; an unfinished one returns { attempt, quiz }
+export async function getQuizAttempt(attemptId) {
+  const data = await quizRequest(`/attempts/${encodeURIComponent(attemptId)}`);
+  return data.result ? { result: data.result } : { attempt: data.attempt, quiz: data.quiz };
+}
+
+// The user's submitted attempts on one quiz, newest first
+export async function getQuizAttempts(quizId) {
+  const data = await quizRequest(`/attempts${toQuery({ quizId })}`);
+  return data.attempts;
+}
+
+// ---------- Analytics (quiz owner) ----------
+
+// filters: { from, to, search, sort, order }
+export async function getQuizAnalytics(quizId, filters = {}) {
+  return quizRequest(`/quizzes/${encodeURIComponent(quizId)}/analytics${toQuery(filters)}`);
+}
+
+// Downloads the results list as a CSV file (same filters as getQuizAnalytics)
+export async function downloadQuizResultsCsv(quizId, filters = {}) {
+  const accessToken = getAccessToken();
+
+  if (!accessToken) {
+    const error = new Error("Please log in again.");
+    error.status = 401;
+    throw error;
+  }
+
+  const response = await fetch(
+    `${QUIZ_API_BASE}/quizzes/${encodeURIComponent(quizId)}/analytics/export${toQuery(filters)}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const error = new Error(data?.message || "Unable to export the results.");
+    error.status = response.status;
+    throw error;
+  }
+
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="([^"]+)"/);
+  const blob = await response.blob();
+  const downloadUrl = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = match ? match[1] : "quiz-results.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+}
+
+// ---------- AI tutor chat ----------
+
+// Starts a chat about a wrongly answered question. Returns { chat, explanation }.
+export async function startTutorChat(attemptId, questionId) {
+  const data = await quizRequest("/ai/chat", { method: "POST", json: { attemptId, questionId } });
+  return { chat: data.chat, explanation: data.explanation };
+}
+
+export async function getTutorChat(chatId) {
+  const data = await quizRequest(`/ai/chat/${encodeURIComponent(chatId)}`);
+  return data.chat;
+}
+
+// input: { mode: "simpler" | "example" | "why-wrong" | "quiz-me" | "question", message? }
+// Returns { reply, practice, followUps, buttons, remaining }
+export async function sendTutorMessage(chatId, input) {
+  return quizRequest(`/ai/chat/${encodeURIComponent(chatId)}/messages`, {
+    method: "POST",
+    json: input,
+  });
 }

@@ -60,6 +60,11 @@ const formatOpenAttempt = (attempt, quiz) => {
     status: attempt.status,
     startedAt: attempt.startedAt,
     lastSavedAt: attempt.lastSavedAt,
+    // Where to continue after a refresh; the page works out the time left on the current
+    // question from questionStartedAt and serverTime (so the device clock does not matter)
+    currentQuestionIndex: Math.min(attempt.currentQuestionIndex, Math.max(quiz.questions.length - 1, 0)),
+    questionStartedAt: attempt.questionStartedAt,
+    serverTime: new Date(),
     answers: quiz.questions.map((question) => ({
       questionId: question._id,
       selected: selectedById.get(String(question._id)) ?? null,
@@ -126,14 +131,18 @@ const findOwnAttempt = async (req, res) => {
 
 // Checks a list of answer changes against the quiz's current questions.
 // Each change: { questionId, selected } where selected is an option index or null.
+// Play is forward only, so questions before the current one can no longer be changed.
 // Returns { error } or { changes }.
-const validateAnswerChanges = (list, quiz) => {
+const validateAnswerChanges = (list, quiz, currentQuestionIndex) => {
   if (!Array.isArray(list)) {
     return { error: "Answers must be a list." };
   }
 
   const questionsById = new Map(
     quiz.questions.map((question) => [String(question._id), question])
+  );
+  const positionById = new Map(
+    quiz.questions.map((question, position) => [String(question._id), position])
   );
 
   const changes = [];
@@ -143,6 +152,10 @@ const validateAnswerChanges = (list, quiz) => {
 
     if (!question) {
       return { error: `Answer ${index + 1}: this question is not in the quiz.` };
+    }
+
+    if (positionById.get(String(question._id)) < currentQuestionIndex) {
+      return { error: `Answer ${index + 1}: this question is closed.` };
     }
 
     const selected = item.selected === undefined ? null : item.selected;
@@ -255,7 +268,9 @@ export const startAttempt = async (req, res) => {
 
 // ========================================
 // PATCH /api/attempts/:id/answers
-// Auto-save: saves the answers changed since the last save
+// Auto-save: saves the answers changed since the last save.
+// Body: { answers: [{ questionId, selected }], currentQuestionIndex? }
+// currentQuestionIndex moves the student forward and restarts the question timer.
 // ========================================
 
 export const saveAnswers = async (req, res) => {
@@ -272,15 +287,43 @@ export const saveAnswers = async (req, res) => {
       return res.status(404).json({ success: false, message: "Quiz not found." });
     }
 
-    const { error, changes } = validateAnswerChanges(req.body.answers, quiz);
+    const { error, changes } = validateAnswerChanges(
+      req.body.answers,
+      quiz,
+      attempt.currentQuestionIndex
+    );
     if (error) {
       return res.status(400).json({ success: false, message: error });
     }
 
-    applyAnswerChanges(attempt, changes, new Date());
+    // Optional move to a later question (Next, or the question's time ran out)
+    const nextIndex = req.body.currentQuestionIndex;
+    if (nextIndex !== undefined) {
+      if (
+        !Number.isInteger(nextIndex) ||
+        nextIndex < attempt.currentQuestionIndex ||
+        nextIndex >= quiz.questions.length
+      ) {
+        return res.status(400).json({ success: false, message: "Invalid question position." });
+      }
+    }
+
+    const now = new Date();
+    applyAnswerChanges(attempt, changes, now);
+
+    if (nextIndex !== undefined && nextIndex > attempt.currentQuestionIndex) {
+      attempt.currentQuestionIndex = nextIndex;
+      attempt.questionStartedAt = now;
+    }
+
     await attempt.save();
 
-    return res.status(200).json({ success: true, lastSavedAt: attempt.lastSavedAt });
+    return res.status(200).json({
+      success: true,
+      lastSavedAt: attempt.lastSavedAt,
+      currentQuestionIndex: attempt.currentQuestionIndex,
+      questionStartedAt: attempt.questionStartedAt,
+    });
   } catch (error) {
     return handleError(res, error, "Failed to save answers");
   }
@@ -308,7 +351,11 @@ export const submitAttempt = async (req, res) => {
     const now = new Date();
 
     if (req.body.answers !== undefined) {
-      const { error, changes } = validateAnswerChanges(req.body.answers, quiz);
+      const { error, changes } = validateAnswerChanges(
+        req.body.answers,
+        quiz,
+        attempt.currentQuestionIndex
+      );
       if (error) {
         return res.status(400).json({ success: false, message: error });
       }
