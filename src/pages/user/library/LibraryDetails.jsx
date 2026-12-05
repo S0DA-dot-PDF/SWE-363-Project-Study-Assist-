@@ -25,7 +25,6 @@ const ROUTES = {
   quizEdit: (id) => `/quizzes/${id}/edit`,          // QZ editor (owner)
   flashcards: (id) => `/flashcards/${id}`,          // FC-03
   results: (id) => `/quizzes/${id}/analytics`,      // EDU-02 analytics (owner)
-  summarise: (libraryId, materialId) => `/summaries?library=${libraryId}&material=${materialId}`, // STU-01
 };
 
 const EMPTY_TEXT = {
@@ -619,11 +618,7 @@ export default function LibraryDetails() {
                               Delete
                             </button>
                           </>
-                        ) : (
-                          <Link to={ROUTES.summarise(library.id, m.id)} className="primary-button det-small">
-                            Summarise
-                          </Link>
-                        )}
+                        ) : null}
                       </div>
                     </>
                   )}
