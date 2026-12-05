@@ -14,6 +14,7 @@ import materialRoutes from "./routes/materialRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
+import quizAttemptRoutes from "./routes/quizAttemptRoutes.js";
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.use("/api/tickets", ticketRoutes);
 app.use("/api/live-matches", liveMatchRoutes);
 app.use("/api/admin/advertisements", advertisementRoutes);
 app.use("/api/advertisements", dashboardAdvertisementRoutes);
+app.use("/api/attempts", quizAttemptRoutes);
 app.use("/api/quizzes", quizRoutes);
 app.use("/api/notifications", notificationRoutes);
 // Authentication routes
