@@ -29,11 +29,10 @@ The following features describe the overall project scope. Some features are con
 - Access educational materials, quizzes, and flashcards.
 - Take quizzes and review answers and scores.
 - Study using interactive flashcards.
-- Generate AI-assisted summaries of educational materials.
 - Request explanations for incorrect quiz answers.
 - Participate in live quiz matches.
 - View learning progress and results.
-- Submit comments and report problems.
+- Submit comments on quiz questions to educator and report problems.
 
 ### Educator Features
 
@@ -41,7 +40,7 @@ The following features describe the overall project scope. Some features are con
 - Upload and organize course materials.
 - Share library joining codes with students.
 - Create quizzes manually or using AI-assisted generation.
-- Create and manage flashcard sets.
+- Create and manage flashcard sets using AI.
 - Edit, preview, and publish quizzes.
 - Host live quiz matches.
 - View student results and performance analytics.
@@ -141,6 +140,15 @@ EMAIL_PORT
 EMAIL_USER
 EMAIL_PASS
 CLIENT_URL
+GEMINI_API_KEY
+GEMINI_MODEL
+GEMINI_JUDGE_MODEL
+GEMINI_TUTOR_MODEL
+GEMINI_TRANSCRIBE_MODEL
+GEMINI_FALLBACK_MODELS
+AI_JUDGE
+AI_LOG_USAGE
+AI_DAILY_LIMIT_PER_USER
 ```
 
 Use the values provided for the development environment where appropriate.
@@ -538,7 +546,7 @@ The authentication system includes several security measures:
 
 | Team Member | Responsibilities |
 |-------------|------------------|
-| [Juana] | [LIB-01 TO LIB-06, STU-01, STU-02 and ADM-02] |
+| [Juana] | [LIB-01 TO LIB-06, STU-01, STU-02 and ADM-02; Library management; materials upload and storage; flashcards CRUD; comments and replies; access control; library cascading deletion; frontend–backend integration; API testing and debugging.] |
 | Zainab | PUB-01 to PUB-06, SHR-01 to SHR-04, and ADM-01; implemented back-end authentication and user management integration, including MongoDB Atlas connection, user registration, email verification, login and JWT authentication, role-based authorization, account lockout, profile management, logout and refresh tokens, forgot/reset password, and administrator user management (educator approval/rejection, role changes, suspension/reactivation, and user deletion). |
 | [Layan] | [QZ-01, QZ-02, QZ-03, QZ-04, QZ-05, QZ-06, QZ-07, EDU-01, EDU-02, ADM-03, ADM-04] |
 | [Jude] | [the remaining components] |
