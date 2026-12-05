@@ -21,9 +21,10 @@ const ROUTES = {
   join: "/libraries/join",                          // LIB-02
   upload: (id) => `/libraries/${id}/upload`,        // LIB-05
   createMenu: (id) => `/libraries/${id}/create`,    // LIB-06
-  quiz: (id) => "/quizzes/generated",                   // QZ-05
+  quiz: (id) => `/quizzes/${id}/play`,              // QZ-05 play (members)
+  quizEdit: (id) => `/quizzes/${id}/edit`,          // QZ editor (owner)
   flashcards: (id) => `/flashcards/${id}`,          // FC-03
-  results: (id) => `/quizzes/${id}/results`,        // EDU-02
+  results: (id) => `/quizzes/${id}/analytics`,      // EDU-02 analytics (owner)
   summarise: (libraryId, materialId) => `/summaries?library=${libraryId}&material=${materialId}`, // STU-01
 };
 
@@ -128,7 +129,7 @@ export default function LibraryDetails() {
         : [];
 
       const mats = await getMaterials(lib.id);
-      const qs = [];
+      const qs = await getQuizzes(lib.id);
       const fcs = [];
       setLibrary(lib);
       setMaterials(mats);
@@ -630,19 +631,40 @@ export default function LibraryDetails() {
             <p className="det-empty">{emptyHint}</p>
           ) : (
             <ul className="det-list">
-              {quizzes.map((q) => (
-                <li key={q.id} className="det-item">
-                  <Link to={ROUTES.quiz(q.id)} className="det-item-link">
-                    <strong>{q.title}</strong>
-                    <span>{q.questionCount} questions</span>
-                  </Link>
-                  {isEducator && (
-                    <Link to={ROUTES.results(q.id)} className="secondary-button det-small">
-                      Results
+              {quizzes.map((q) =>
+                q.isOwner ? (
+                  // Owner: open the editor, see the analytics
+                  <li key={q.id} className="det-item">
+                    <Link to={ROUTES.quizEdit(q.id)} className="det-item-link">
+                      <strong>{q.title}</strong>
+                      <span>{q.questionCount} questions · {q.status}</span>
                     </Link>
-                  )}
-                </li>
-              ))}
+                    {q.status !== "draft" && (
+                      <Link to={ROUTES.results(q.id)} className="secondary-button det-small">
+                        Results
+                      </Link>
+                    )}
+                  </li>
+                ) : (
+                  // Member: play when the quiz is open
+                  <li key={q.id} className="det-item">
+                    {q.availability === "open" ? (
+                      <Link to={ROUTES.quiz(q.id)} className="det-item-link">
+                        <strong>{q.title}</strong>
+                        <span>
+                          {q.questionCount} questions
+                          {q.attemptsUsed > 0 && ` · played ${q.attemptsUsed}×`}
+                        </span>
+                      </Link>
+                    ) : (
+                      <div className="det-item-link">
+                        <strong>{q.title}</strong>
+                        <span>{q.availability === "upcoming" ? "Opens soon" : "Closed"}</span>
+                      </div>
+                    )}
+                  </li>
+                )
+              )}
             </ul>
           ))}
 

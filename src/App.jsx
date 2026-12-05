@@ -16,7 +16,7 @@ import CreateLibrary from "./pages/user/library/CreateLibrary";
 import LibraryDetails from "./pages/user/library/LibraryDetails";
 import UploadMaterial from "./pages/user/library/UploadMaterial";
 import CreateMenu from "./pages/user/library/CreateMenu";
-import TutorChat from "./pages/user/quiz/TutorChat";
+import TutorChat from "./pages/user/student/TutorChat";
 import QuestionEditor from "./pages/user/quiz/QuestionEditor";
 import QuizAnalytics from "./pages/user/educator/QuizAnalytics";
 import SupportTickets from "./pages/admin/SupportTickets.jsx";
@@ -32,7 +32,6 @@ import HostLobby from "./pages/user/live/hostLobby";
 import HostQuestion from "./pages/user/live/hostQuestion";
 import HostLeaderboard from "./pages/user/live/hostLeaderboard";
 import UserManagement from "./pages/admin/UserManagement";
-import MyQuizzes from "./pages/user/student/MyQuizzes";
 import AdvertisementManagement from "./pages/admin/AdvertisementManagement";
 import CreateFlashcards from "./pages/user/flashcards/createFlashcards";
 import GeneratingFlashcards from "./pages/user/flashcards/generatingFlashcards";
@@ -198,17 +197,9 @@ function App() {
        />
 
        <Route
-         path="/educator/analytics"
-         element={<EducatorRoute><QuizAnalytics /></EducatorRoute>}
+         path="/quizzes/:id/analytics"
+         element={<ProtectedRoute><QuizAnalytics /></ProtectedRoute>}
        />
-        <Route
-          path="/my-quizzes"
-          element={
-            <ProtectedRoute>
-              <MyQuizzes />
-            </ProtectedRoute>
-          }
-        />
        <Route
           path="/admin/users"
           element={

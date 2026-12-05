@@ -5,7 +5,7 @@ import { getCurrentUser, getPlayerResult } from './liveMatches';
 /*
   LIVE-04  Player Leaderboard  (FR-09)
   The player's own points after the match, with an option to review their mistakes.
-  Each mistake shows the player's answer in red and the right one in green, with an "Ask AI" button.
+  Each mistake shows the player's answer in red and the right one in green.
   - Match not found or not finished → message
   - Not a player in this match → Join Match
   TODO: "score saved to profile" (FR-09) once profiles store results.
@@ -14,7 +14,6 @@ import { getCurrentUser, getPlayerResult } from './liveMatches';
 const ROUTES = {
   joinMatch: '/live/join', // LIVE-01
   dashboard: '/dashboard',
-  askAi: '/summaries',
 };
 
 function useGoBack() {
@@ -125,19 +124,6 @@ export default function PlayerLeaderboard() {
                     {mistake.correctAnswer}
                   </p>
                 </div>
-                <Link
-                  to={ROUTES.askAi}
-                  state={{
-                    mode: 'explanation',
-                    question: mistake.text,
-                    selectedAnswer: mistake.yourAnswer ?? 'No answer',
-                    correctAnswer: mistake.correctAnswer,
-                    returnTo: `/live/${matchId}/results`,
-                  }}
-                  className="live-ask-ai"
-                >
-                  Ask AI
-                </Link>
               </li>
             ))}
           </ol>
