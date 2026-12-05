@@ -1,12 +1,12 @@
-// server/aiLogic/services/ai/index.js
+// server/services/ai/index.js
 // The only file the rest of the server should import from services/ai.
 
-const { generateMcqQuestions, generateFlashcards } = require('./generators');
-const { startExplainChat, continueChat, TUTOR_BUTTONS } = require('./tutor');
-const { extractMaterialText } = require('./extract');
-const { AiServiceError } = require('./errors');
+import { generateMcqQuestions, generateFlashcards } from './generators.js';
+import { startExplainChat, continueChat, TUTOR_BUTTONS } from './tutor.js';
+import { extractMaterialText } from './extract.js';
+import { AiServiceError } from './errors.js';
 
-module.exports = {
+export {
   extractMaterialText,
   generateMcqQuestions,
   generateFlashcards,

@@ -1,4 +1,4 @@
-// server/aiLogic/services/ai/errors.js
+// server/services/ai/errors.js
 
 class AiServiceError extends Error {
   constructor(message, status, code) {
@@ -13,4 +13,4 @@ function badOutput() {
   return new AiServiceError('The AI returned an invalid response.', 502, 'AI_BAD_OUTPUT');
 }
 
-module.exports = { AiServiceError, badOutput };
+export { AiServiceError, badOutput };

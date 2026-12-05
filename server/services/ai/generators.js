@@ -1,4 +1,4 @@
-// server/aiLogic/services/ai/generators.js
+// server/services/ai/generators.js
 // Pipeline for MCQs and flashcards:
 //   1. Check the input (material, count, focus, note)
 //   2. Generator writes ~30% extra items, each with a quote from the material
@@ -6,12 +6,12 @@
 //   4. Judge keeps only items that follow the rules
 //   5. Return the requested number of items for the user to review
 
-const aiConfig = require('../../../config/ai');
-const { callGemini } = require('./geminiClient');
-const { loadPrompt, fill } = require('./promptLoader');
-const { MCQ_SCHEMA, FLASHCARD_SCHEMA } = require('./schemas');
-const checks = require('./checks');
-const { judge } = require('./judge');
+import aiConfig from '../../config/ai.js';
+import { callGemini } from './geminiClient.js';
+import { loadPrompt, fill } from './promptLoader.js';
+import { MCQ_SCHEMA, FLASHCARD_SCHEMA } from './schemas.js';
+import * as checks from './checks.js';
+import { judge } from './judge.js';
 
 const DIFFICULTY_TO_BLOOM = {
   easy: ['remember', 'understand'],
@@ -135,4 +135,4 @@ async function generateFlashcards(sourceText, options = {}) {
   };
 }
 
-module.exports = { generateMcqQuestions, generateFlashcards };
+export { generateMcqQuestions, generateFlashcards };

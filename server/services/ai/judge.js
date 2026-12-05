@@ -1,12 +1,12 @@
-// server/aiLogic/services/ai/judge.js
+// server/services/ai/judge.js
 // One extra (cheap) call that reviews all generated items at once and drops weak ones.
 // Only the items and their quotes are sent, not the full material, to save tokens.
 // If the judge fails for any reason, the code-checked items are used instead.
 
-const aiConfig = require('../../../config/ai');
-const { callGemini } = require('./geminiClient');
-const { loadPrompt, fill } = require('./promptLoader');
-const { JUDGE_SCHEMA } = require('./schemas');
+import aiConfig from '../../config/ai.js';
+import { callGemini } from './geminiClient.js';
+import { loadPrompt, fill } from './promptLoader.js';
+import { JUDGE_SCHEMA } from './schemas.js';
 
 /**
  * @param {object[]} items code-checked items
@@ -51,4 +51,4 @@ async function judge(items, promptName, count) {
   }
 }
 
-module.exports = { judge };
+export { judge };

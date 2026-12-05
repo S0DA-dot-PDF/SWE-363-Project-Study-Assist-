@@ -1,9 +1,9 @@
-// server/aiLogic/services/ai/geminiClient.js
+// server/services/ai/geminiClient.js
 // The only file that talks to Gemini.
 
-const { GoogleGenAI, ApiError } = require('@google/genai');
-const aiConfig = require('../../../config/ai');
-const { AiServiceError, badOutput } = require('./errors');
+import { GoogleGenAI, ApiError } from '@google/genai';
+import aiConfig from '../../config/ai.js';
+import { AiServiceError, badOutput } from './errors.js';
 
 let client = null;
 
@@ -99,4 +99,4 @@ async function callGemini({ label, modelKey, system, prompt, schema, thinkingLev
   }
 }
 
-module.exports = { callGemini };
+export { callGemini };

@@ -1,8 +1,8 @@
-// server/aiLogic/services/ai/timing.js
+// server/services/ai/timing.js
 // Suggests how many seconds a question should get, so longer or harder questions get more time.
 // Calculated in code (no AI call): free, predictable and the same for every player.
 
-const aiConfig = require('../../../config/ai');
+import aiConfig from '../../config/ai.js';
 
 function countWords(text) {
   return text.split(/\s+/).filter(Boolean).length;
@@ -34,4 +34,4 @@ function estimateTimeLimit(q) {
   return Math.min(t.max, Math.max(t.min, rounded));
 }
 
-module.exports = { estimateTimeLimit };
+export { estimateTimeLimit };

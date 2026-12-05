@@ -1,17 +1,17 @@
-// server/aiLogic/services/ai/extract.js
+// server/services/ai/extract.js
 // Turns uploaded study files into one plain text for the AI generators.
 //   .docx           -> read locally (mammoth), free
 //   .pdf with text  -> read locally (pdf-parse), free, with [Page N] markers
 //   .pdf scanned    -> read by Gemini (1 request per file), see prompts/transcribe.prompt.md
 // Each file's text starts with "[File: name]" so questions can come from every file.
 
-const path = require('path');
-const mammoth = require('mammoth');
-const { PDFParse } = require('pdf-parse');
-const aiConfig = require('../../../config/ai');
-const { callGemini } = require('./geminiClient');
-const { loadPrompt } = require('./promptLoader');
-const { AiServiceError } = require('./errors');
+import path from 'path';
+import mammoth from 'mammoth';
+import { PDFParse } from 'pdf-parse';
+import aiConfig from '../../config/ai.js';
+import { callGemini } from './geminiClient.js';
+import { loadPrompt } from './promptLoader.js';
+import { AiServiceError } from './errors.js';
 
 const SUPPORTED = ['.pdf', '.docx'];
 
@@ -113,4 +113,4 @@ async function extractMaterialText(files) {
   return { text: parts.join('\n\n'), files: summary };
 }
 
-module.exports = { extractMaterialText };
+export { extractMaterialText };

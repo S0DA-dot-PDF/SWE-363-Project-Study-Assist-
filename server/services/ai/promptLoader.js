@@ -1,5 +1,5 @@
-// server/aiLogic/services/ai/promptLoader.js
-// Reads prompt files from server/aiLogic/prompts/ and fills in their {{variables}}.
+// server/services/ai/promptLoader.js
+// Reads prompt files from server/services/ai/prompts/ and fills in their {{variables}}.
 //
 // File format (<name>.prompt.md):
 //   ---                    frontmatter: simple "key: value" settings
@@ -12,10 +12,11 @@
 //   ...
 // "{{> knowledge-types}}" includes prompts/_knowledge-types.md.
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-const PROMPTS_DIR = path.join(__dirname, '..', '..', 'prompts');
+const PROMPTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prompts');
 const cache = new Map();
 
 function readFile(fileName) {
@@ -85,4 +86,4 @@ function fill(template, values) {
   });
 }
 
-module.exports = { loadPrompt, fill };
+export { loadPrompt, fill };

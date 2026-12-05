@@ -1,4 +1,4 @@
-// server/aiLogic/services/ai/schemas.js
+// server/services/ai/schemas.js
 // The JSON formats Gemini must return (structured output).
 
 const KNOWLEDGE_TYPES = ['factual', 'conceptual', 'procedural', 'metacognitive'];
@@ -114,7 +114,7 @@ const TUTOR_PRACTICE_SCHEMA = {
   required: ['question', 'options', 'correctAnswer', 'explanation', 'followUps'],
 };
 
-module.exports = {
+export {
   TUTOR_EXPLAIN_SCHEMA,
   TUTOR_REPLY_SCHEMA,
   TUTOR_PRACTICE_SCHEMA,

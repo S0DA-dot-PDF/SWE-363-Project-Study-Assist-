@@ -1,10 +1,10 @@
-// server/aiLogic/services/ai/checks.js
+// server/services/ai/checks.js
 // Input checks (before calling Gemini) and output cleaning (after).
 
-const aiConfig = require('../../../config/ai');
-const { AiServiceError, badOutput } = require('./errors');
-const { KNOWLEDGE_TYPES, BLOOM_LEVELS, CARD_TYPES } = require('./schemas');
-const { estimateTimeLimit } = require('./timing');
+import aiConfig from '../../config/ai.js';
+import { AiServiceError, badOutput } from './errors.js';
+import { KNOWLEDGE_TYPES, BLOOM_LEVELS, CARD_TYPES } from './schemas.js';
+import { estimateTimeLimit } from './timing.js';
 // ---------- Input checks ----------
 
 function checkSource(sourceText) {
@@ -222,7 +222,7 @@ function cleanFlashcards(data, normalizedSource) {
   return { items: cards, coverageNote: cleanNote(data.coverageNote) };
 }
 
-module.exports = {
+export {
   isText,
   arrangeOptions,
   checkSource,

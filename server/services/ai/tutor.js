@@ -1,4 +1,4 @@
-// server/aiLogic/services/ai/tutor.js
+// server/services/ai/tutor.js
 // Tutor chat for a quiz question the student answered wrongly.
 //
 // Flow:
@@ -9,13 +9,13 @@
 // This file does not save anything. It receives the chat `session` and returns the updated
 // one; the controller saves it (ChatSession model) between requests.
 
-const aiConfig = require('../../../config/ai');
-const { callGemini } = require('./geminiClient');
-const { loadPrompt, fill } = require('./promptLoader');
-const { TUTOR_EXPLAIN_SCHEMA, TUTOR_REPLY_SCHEMA, TUTOR_PRACTICE_SCHEMA } = require('./schemas');
-const { isText, arrangeOptions } = require('./checks');
-const { estimateTimeLimit } = require('./timing');
-const { AiServiceError, badOutput } = require('./errors');
+import aiConfig from '../../config/ai.js';
+import { callGemini } from './geminiClient.js';
+import { loadPrompt, fill } from './promptLoader.js';
+import { TUTOR_EXPLAIN_SCHEMA, TUTOR_REPLY_SCHEMA, TUTOR_PRACTICE_SCHEMA } from './schemas.js';
+import { isText, arrangeOptions } from './checks.js';
+import { estimateTimeLimit } from './timing.js';
+import { AiServiceError, badOutput } from './errors.js';
 
 const BUTTONS = [
   { mode: 'simpler', label: 'Simpler please' },
@@ -308,4 +308,4 @@ async function continueChat(session, input = {}) {
   };
 }
 
-module.exports = { startExplainChat, continueChat, TUTOR_BUTTONS: BUTTONS };
+export { startExplainChat, continueChat, BUTTONS as TUTOR_BUTTONS };
