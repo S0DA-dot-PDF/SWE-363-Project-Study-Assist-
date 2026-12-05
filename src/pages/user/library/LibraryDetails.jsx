@@ -53,7 +53,7 @@ function confirmContent(confirm, library) {
   }
   return {
     title: "Delete library?",
-    message: `"${library.name}" and all of its materials, quizzes and flashcards will be permanently deleted.`,
+    message: `"${library.name}" and all of its materials, quizzes and flashcards will be permanently deleted. Libraries containing quiz attempts, student discussions, associated live matches or AI tutor conversations cannot be deleted. This action cannot be undone.`,
     label: "Delete library",
   };
 }
@@ -319,6 +319,7 @@ export default function LibraryDetails() {
 
   // --- Confirmation dialog: delete material / regenerate code / delete library ---
   const handleConfirm = async () => {
+    if (busy || !confirm) return;
     setBusy(true);
     setActionError("");
     try {
@@ -329,8 +330,13 @@ export default function LibraryDetails() {
         const joinCode = await regenerateJoinCode(library.id);
         setLibrary((prev) => ({ ...prev, joinCode }));
       } else if (confirm.type === "library") {
-        await deleteLibrary(library.id);
-        navigate(ROUTES.myLibraries);
+        const result = await deleteLibrary(library.id);
+
+        if (result.warning) {
+          window.alert(`${result.message}\n\n${result.warning}`);
+        }
+
+        navigate(ROUTES.myLibraries, { replace: true });
         return;
       }
       setConfirm(null);
@@ -494,6 +500,7 @@ export default function LibraryDetails() {
               type="button"
               className="secondary-button det-danger"
               onClick={() => setConfirm({ type: "library" })}
+              disabled={busy}
             >
               Delete
             </button>
