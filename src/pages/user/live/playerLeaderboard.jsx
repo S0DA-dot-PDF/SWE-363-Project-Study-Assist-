@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getCurrentUser, getPlayerResult } from './liveMatches';
+import { getBackendMatchResults } from './liveMatchApi.js';
 
 /*
   LIVE-04  Player Leaderboard  (FR-09)
@@ -38,8 +39,22 @@ export default function PlayerLeaderboard() {
     let cancelled = false;
 
     async function load() {
-      const user = await getCurrentUser();
-      const response = await getPlayerResult(matchId, user.id);
+      const isRealMatch = /^[a-f0-9]{24}$/i.test(matchId);
+      let response;
+
+      try {
+        if (isRealMatch) {
+          const data = await getBackendMatchResults(matchId);
+          response = data.ok && data.result
+            ? { ...data.result, ok: true, title: data.title }
+            : { ok: false, error: data.error ?? 'load-failed' };
+        } else {
+          const user = await getCurrentUser();
+          response = await getPlayerResult(matchId, user.id);
+        }
+      } catch {
+        response = { ok: false, error: 'load-failed' };
+      }
       if (cancelled) return;
 
       if (response.ok) {
@@ -67,7 +82,10 @@ export default function PlayerLeaderboard() {
   }
 
   if (view !== 'results') {
-    const message = MESSAGES[view];
+   const message = MESSAGES[view] ?? {
+     title: 'Unable to load your result',
+     text: 'Make sure you are signed in with the account that played this match.',
+   };
     return (
       <div className="live-join-page">
         <div className="live-join-card live-center">
@@ -79,7 +97,7 @@ export default function PlayerLeaderboard() {
     );
   }
 
-  const mistakeCount = result.mistakes.length;
+  const mistakeCount = result.mistakes?.length;
 
   return (
     <div className="live-join-page live-stars-page">
@@ -96,9 +114,13 @@ export default function PlayerLeaderboard() {
           <p className="live-score-caption">points</p>
         </div>
 
+        {Number.isInteger(result.rank) && result.rank > 0 && (
+          <p className="live-results-summary">Your rank: #{result.rank}</p>
+        )}
+
         {mistakeCount === 0 ? (
           <p className="live-perfect">Perfect score — no mistakes!</p>
-        ) : (
+        ) : mistakeCount > 0 ? (
           <button
             type="button"
             className="live-secondary-button"
@@ -107,9 +129,9 @@ export default function PlayerLeaderboard() {
           >
             {showMistakes ? 'Hide mistakes' : `Review mistakes (${mistakeCount})`}
           </button>
-        )}
+        ) : null}
 
-        {showMistakes && (
+        {showMistakes && mistakeCount > 0 && (
           <ol className="live-mistakes">
             {result.mistakes.map((mistake) => (
               <li key={mistake.id} className="live-mistake">

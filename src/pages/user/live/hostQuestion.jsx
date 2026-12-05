@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { endMatch, getHostState, nextQuestion } from './liveMatches';
 import { getStep } from './liveSteps';
+import RealMatchQuestion from './RealMatchQuestion.jsx';
 
 /*
   LIVE-06  Host Question  (FR-16) — the host's game screen (e.g. on the classroom projector)
@@ -26,7 +27,7 @@ const ROUTES = {
 const POLL_MS = 500; // how often to check for the next question and the reveal
 const TICK_MS = 250; // how often to redraw the timer
 
-export default function HostQuestion() {
+function MockHostQuestion() {
   const { matchId } = useParams();
   const navigate = useNavigate();
   const [game, setGame] = useState(null);
@@ -189,4 +190,11 @@ function EndDialog({ onKeep, onEnd }) {
       </div>
     </div>
   );
+}
+export default function HostQuestion() {
+  const { matchId } = useParams();
+
+  return /^[a-f0-9]{24}$/i.test(matchId ?? '')
+    ? <RealMatchQuestion matchId={matchId} isHost />
+    : <MockHostQuestion />;
 }

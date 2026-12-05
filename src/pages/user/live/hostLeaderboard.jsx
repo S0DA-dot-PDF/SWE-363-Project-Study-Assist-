@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getStandings } from './liveMatches';
+import { getBackendMatchResults } from './liveMatchApi.js';
 
 /*
   LIVE-04  Host Leaderboard  (FR-16) — educators only
@@ -24,13 +25,6 @@ function useGoBack() {
   return () => (location.key !== 'default' ? navigate(-1) : navigate(ROUTES.dashboard));
 }
 
-// How many players to show, based on how many played
-function topCount(playerCount) {
-  if (playerCount > 15) return 5;
-  if (playerCount >= 3) return 3;
-  return playerCount;
-}
-
 const MESSAGES = {
   'not-found': { title: 'Match not found', text: 'This match does not exist.' },
   'not-finished': { title: 'Results are not ready yet', text: 'They appear when the match ends.' },
@@ -47,10 +41,13 @@ export default function HostLeaderboard() {
     let cancelled = false;
 
     async function load() {
-      const response = await getStandings(matchId);
+      const isRealMatch = /^[a-f0-9]{24}$/i.test(matchId);
+      const response = await (
+        isRealMatch ? getBackendMatchResults(matchId) : getStandings(matchId)
+      ).catch(() => ({ ok: false, error: 'load-failed' }));
       if (cancelled) return;
 
-      if (response.ok) {
+      if (response.ok && Array.isArray(response.standings)) {
         setResults(response);
         setView('results');
       } else setView(response.error);
@@ -74,7 +71,10 @@ export default function HostLeaderboard() {
   }
 
   if (view !== 'results') {
-    const message = MESSAGES[view];
+    const message = MESSAGES[view] ?? {
+      title: 'Unable to load the leaderboard',
+      text: 'Make sure you are signed in as the educator who hosted this match.',
+    };
     return (
       <div className="live-join-page">
         <div className="live-join-card live-center">
@@ -86,9 +86,8 @@ export default function HostLeaderboard() {
     );
   }
 
-  const shown = results.standings.slice(0, topCount(results.standings.length));
-  const podium = shown.slice(0, 3); // 1st, 2nd, 3rd (CSS places 2nd left and 3rd right)
-  const below = shown.slice(3); // 4th and 5th, when showing the top 5
+ const shown = results.standings.slice(0, 3);
+ const podium = shown;
 
   return (
     <div className="live-join-page live-stars-page">
@@ -117,30 +116,20 @@ export default function HostLeaderboard() {
           </ol>
         )}
 
-        {below.length > 0 && (
-          <ol className="live-ranking">
-            {below.map((player) => (
-              <li key={player.id} className="live-rank-row">
-                <span className="live-rank-number">{player.rank}</span>
-                <span className="live-rank-name">{player.name}</span>
-                <span className="live-rank-score">{player.points.toLocaleString()} pts</span>
-              </li>
-            ))}
-          </ol>
-        )}
+       {results.questionStats?.length > 0 && (
+         <button
+           type="button"
+           className="live-secondary-button live-details-button"
+           onClick={() => setShowDetails(!showDetails)}
+           aria-expanded={showDetails}
+         >
+           {showDetails ? 'Hide details' : 'Details'}
+         </button>
+       )}
 
-        {shown.length > 0 && (
-          <button
-            type="button"
-            className="live-secondary-button live-details-button"
-            onClick={() => setShowDetails(!showDetails)}
-            aria-expanded={showDetails}
-          >
-            {showDetails ? 'Hide details' : 'Details'}
-          </button>
-        )}
-
-        {showDetails && <QuestionTable stats={results.questionStats} />}
+       {showDetails && results.questionStats?.length > 0 && (
+         <QuestionCards stats={results.questionStats} />
+       )}
 
         <Link to={ROUTES.dashboard} className="live-primary-button live-button-link">
           Go to dashboard
@@ -150,54 +139,44 @@ export default function HostLeaderboard() {
   );
 }
 
-/*
-  One row per question: how many players got it right, wrong, or didn't answer.
-  The popup (CSS :hover / :focus-within) shows the full question and how many picked each choice.
-*/
-function QuestionTable({ stats }) {
+function QuestionCards({ stats }) {
   return (
-    <div className="live-stats">
-      <table className="live-stats-table">
-        <thead>
-          <tr>
-            <th scope="col">#</th>
-            <th scope="col">Question</th>
-            <th scope="col">Right</th>
-            <th scope="col">Wrong</th>
-            <th scope="col">No answer</th>
-          </tr>
-        </thead>
-        <tbody>
-          {stats.map((question, index) => (
-            <tr key={question.id} className="live-stats-row" tabIndex={0} aria-describedby={`popup-${question.id}`}>
-              <td>{index + 1}</td>
-              <td className="live-stats-question">
-                <span className="live-stats-question-text">{question.text}</span>
-                <div id={`popup-${question.id}`} className="live-stats-popup" role="tooltip">
-                  <p className="live-stats-popup-question">{question.text}</p>
-                  <ul className="live-stats-choices">
-                    {question.options.map((option, i) => (
-                      <li
-                        key={option}
-                        className={i === question.correctIndex ? 'live-stats-choice live-stats-choice-right' : 'live-stats-choice'}
-                      >
-                        <span>
-                          {option}
-                          {i === question.correctIndex && <span className="live-visually-hidden"> (right answer)</span>}
-                        </span>
-                        <strong>{question.counts[i]}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </td>
-              <td className="live-stats-right">{question.correct}</td>
-              <td className="live-stats-wrong">{question.wrong}</td>
-              <td>{question.noAnswer}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className="live-question-review" aria-label="Question details">
+      {stats.map((question, questionIndex) => {
+        const totalVotes = question.counts.reduce((sum, count) => sum + count, 0);
+
+        return (
+          <article key={question.id} className="live-review-card">
+            <h3>{questionIndex + 1}. {question.text}</h3>
+            <ul className="live-review-options">
+              {question.options.map((option, index) => {
+                const count = question.counts[index] ?? 0;
+                const correct = index === question.correctIndex;
+                const width = totalVotes ? (count / totalVotes) * 100 : 0;
+
+                return (
+                  <li
+                    key={index}
+                    className={`live-review-option${correct ? ' is-correct' : ''}`}
+                    style={{ '--vote-width': `${width}%` }}
+                  >
+                    <span className="live-review-label">
+                      {correct && (
+                        <>
+                          <span aria-hidden="true">✓ </span>
+                          <span className="live-visually-hidden">Correct answer: </span>
+                        </>
+                      )}
+                      {option}
+                    </span>
+                    <strong>{count} {count === 1 ? 'vote' : 'votes'}</strong>
+                  </li>
+                );
+              })}
+            </ul>
+          </article>
+        );
+      })}
+    </section>
   );
 }

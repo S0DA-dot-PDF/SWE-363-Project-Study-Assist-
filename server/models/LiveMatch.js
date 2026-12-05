@@ -29,7 +29,16 @@ const liveMatchSchema = new mongoose.Schema(
       enum: ["waiting", "in-progress", "finished", "cancelled"],
       default: "waiting",
     },
+    questionIndex: { type: Number, default: 0 },
+    questionEndsAt: { type: Date, default: null },
     players: { type: [playerSchema], default: [] },
+    answers: [{
+      _id: false,
+      playerId: String,
+      questionId: String,
+      optionIndex: Number,
+      points: Number,
+    }],
   },
   { timestamps: true }
 );

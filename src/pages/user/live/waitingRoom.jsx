@@ -73,7 +73,10 @@ export default function WaitingRoom() {
           setView('not-found');
           return;
         }
-
+    if (latest.status === 'in-progress') {
+      navigate(ROUTES.game(latest.id), { replace: true });
+      return;
+    }
         setUser({ id: viewerId });
         setMatch(latest);
         setView('waiting');
@@ -89,7 +92,7 @@ export default function WaitingRoom() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [matchId]);
+  }, [matchId, navigate]);
 
   // Closing the page removes the player (see the cleanup above), so leaving is just going to Join Match
   async function handleLeave() {
