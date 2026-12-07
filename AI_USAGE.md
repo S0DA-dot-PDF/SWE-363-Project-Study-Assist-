@@ -75,3 +75,103 @@
 | JUDE-A707 | Jude | Claude, claude.ai (Claude Opus 5.5) | 5 Dec 2026 | Postman collection for the quiz, attempt, and AI routes (45 requests with saved example responses and tests). | `postman/Study_Assist_Quizzes_Attempts_AI.postman_collection.json` (in my local project; not yet pushed). | Ran with Newman against a local test server: 45 requests, 58 checks, 0 failures. Contains no passwords, keys, or tokens. | `Chat07_ArtifactH_Postman_Collection.json` |
 
 ## Phase 6 – Deployment
+
+
+
+Part C – AI Usage Log
+One row per conversation (C01, C02, ...) or AI-generated artifact (A01, A02, ...).
+
+** NOTE: WE WILL USE SEPARATE TABLES SO THAT EVERYONE CAN NUMBER THEIR CHATS TO KEEP TRACK OF THEM, THEN WE WILL COMBINE THE EVIDENCE TOGETHER
+
+JUDE:
+ID
+Member
+Tool (model)
+Date(s)
+Purpose
+Part of deliverable affected
+What you changed and how you verified it
+Evidence file
+JUDE-C01
+Jude
+Gemini (Google)
+07 Dec 2026
+Understand and troubleshoot routing issues when deploying on Render, including how static paths and deployment configuration interact.
+Db connection, render set up
+I eventually solved the issue regarding mongo with my teammates, and a couple of fresh db user accounts., also consulted them with regards to issues with the log in, to which they updated certain email values in the env of the render to make it work
+Chatc08.zip 
+
+
+
+JUANA:
+ID
+Member
+Tool (model)
+Date(s)
+Purpose
+Part of deliverable affected
+What you changed and how you verified it
+Evidence file
+Juana-C01
+Juana 
+ChatGPT (GPT-6.2) 
+07 Dec 2026 
+Debugging Comments API errors and identifying missing route registration. 
+server.js 
+Identified the missing comments router import and registration using browser Console and Network errors and source code inspection. Then check no more errors appear in the console and website.
+Juana-C03.pdf 
+
+
+Zainab Alzayer:
+ID
+Member
+Tool (model)
+Date(s)
+Purpose
+Part of deliverable affected
+What you changed and how you verified it
+Evidence file
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+LAYAN:
+ID
+Member
+Tool (model)
+Date(s)
+Purpose
+Part of deliverable affected
+What you changed and how you verified it
+Evidence file
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
