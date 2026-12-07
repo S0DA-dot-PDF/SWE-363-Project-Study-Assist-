@@ -4,10 +4,13 @@ This is the group project GitHub repository.
 
 # Study Assist
 
-**SWE 363 – Web Engineering | Milestone 5: Back-End Integration**
+**SWE 363 – Web Engineering | Milestone 6: Deployment Integration**
 
 Here is the link to the Google Drive with all the documentation files:  
 https://drive.google.com/drive/folders/1HsNHO6w32Jh5cBLam6g9L-5Blbzscl5s?usp=sharing
+
+> **Deployment Note – Email Verification:**  
+> New account registration is functioning correctly, and newly registered users are successfully stored in MongoDB Atlas. However, the deployed application is hosted on **Render**, which is the cloud hosting service used to run the application's production server and make the website/back-end accessible online. Under the current Render hosting configuration/plan, the SMTP connection required to send verification emails is restricted and requires a paid upgrade. Therefore, verification emails may not be delivered from the deployed version even though account registration itself succeeds. Email verification was tested successfully in the local development environment. This is a deployment-platform limitation rather than a failure of the registration or database functionality.
 
 ## 1. Project Overview
 
