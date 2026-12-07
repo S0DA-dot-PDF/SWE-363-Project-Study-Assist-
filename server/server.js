@@ -1,4 +1,6 @@
 import "dotenv/config";
+import path from "path";
+import { fileURLToPath } from "url";
 import express from "express";
 import cors from "cors";
 import connectDB from "./config/db.js";
@@ -16,6 +18,9 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import quizAttemptRoutes from "./routes/quizAttemptRoutes.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 
@@ -67,7 +72,15 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.use("/api/ai", aiRoutes); 
+app.use("/api/ai", aiRoutes);
+
+// Serve built React front-end in production
+const distPath = path.resolve(__dirname, "../dist");
+app.use(express.static(distPath));
+
+app.get("/{*path}", (req, res) => {
+  res.sendFile(path.join(distPath, "index.html"));
+});
 
 // Start the server
 app.listen(PORT, () => {
